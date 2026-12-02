@@ -35,7 +35,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.9"
+          gradle-version: current
 
       - name: Préparer version et métadonnées
         id: meta
@@ -202,7 +202,7 @@ jobs:
 
           cat > android/build.gradle <<EOF
           plugins {
-            id 'com.android.application' version '8.5.2' apply false
+            id 'com.android.application' version '9.5.0' apply false
           }
           EOF
 
@@ -216,32 +216,32 @@ jobs:
             id 'com.android.application'
           }
           android {
-            namespace '$PKG'
-            compileSdk 34
+            namespace = '$PKG'
+            compileSdk = 35
             defaultConfig {
-              applicationId '$PKG'
-              minSdk 23
-              targetSdk 34
-              versionCode Integer.parseInt((project.findProperty('vCode') ?: '1').toString())
-              versionName '$CLEAN_VER'
+              applicationId = '$PKG'
+              minSdk = 24
+              targetSdk = 35
+              versionCode = Integer.parseInt((project.findProperty('vCode') ?: '1').toString())
+              versionName = '$CLEAN_VER'
             }
             signingConfigs {
               release {
-                storeFile file('release.keystore')
-                storePassword '$KS_PASS'
-                keyAlias '$K_ALIAS'
-                keyPassword '$K_PASS'
+                storeFile = file('release.keystore')
+                storePassword = '$KS_PASS'
+                keyAlias = '$K_ALIAS'
+                keyPassword = '$K_PASS'
               }
             }
             buildTypes {
               release {
-                signingConfig signingConfigs.release
-                minifyEnabled false
+                signingConfig = signingConfigs.release
+                minifyEnabled = false
               }
             }
             compileOptions {
-              sourceCompatibility JavaVersion.VERSION_17
-              targetCompatibility JavaVersion.VERSION_17
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
             }
           }
           dependencies {
