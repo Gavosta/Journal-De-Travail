@@ -63,6 +63,12 @@ jobs:
             fs.writeFileSync('version.json', JSON.stringify(data, null, 2) + '\n');
           "
 
+      - name: Restaurer la clé de signature Android
+        uses: actions/cache@v5
+        with:
+          path: android/app/release.keystore
+          key: android-release-keystore-v2-${{ github.repository }}
+
       - name: Configurer la signature Android & Asset Links
         id: sign
         env:
@@ -78,7 +84,7 @@ jobs:
             *.github.io) URL="https://$(echo "$REPO" | tr 'A-Z' 'a-z')/" ;;
             *) URL="https://${SLUG}.github.io/${REPO}/" ;;
           esac
-          PKG="app.journal.u${SLUG}"
+          PKG="app.journal.mobile.${SLUG}"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "pkg=$PKG" >> "$GITHUB_OUTPUT"
 
@@ -92,7 +98,7 @@ jobs:
 
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
-          else
+          elif [ ! -f android/app/release.keystore ]; then
             keytool -genkeypair -v \
               -keystore android/app/release.keystore \
               -storepass "$KS_PASS" \
@@ -577,7 +583,11 @@ jobs:
 
       - name: Compiler l'APK signé
         working-directory: android
-        run: gradle assembleRelease -PvCode=${{ github.run_number }} --no-daemon
+        run: |
+          gradle assembleRelease -PvCode=${{ github.run_number }} --no-daemon
+          APKSIGNER=$(ls -1 "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -n "$APKSIGNER" ]; then "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk; fi
+          keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk || true
 
       - name: Publier la release GitHub (APK)
         env:
