@@ -1,4 +1,4 @@
-var C="jt-v2",A=["./","index.html","config.js","manifest.webmanifest","icons/icon-192.png","icons/icon-512.png"];
+var C="jt-v3",A=["./","index.html","config.js","manifest.webmanifest","oauth.html","icons/icon-192.png","icons/icon-512.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(C).then(function(c){return c.addAll(A)}));
   self.skipWaiting();

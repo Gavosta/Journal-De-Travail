@@ -281,6 +281,7 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
           <label for="gcid">ID client Google (.apps.googleusercontent.com)</label>
           <input id="gcid" type="text" placeholder="Ex. 123456-abc.apps.googleusercontent.com">
           <button class="sec" id="gcsv" type="button">Enregistrer l’ID client</button>
+          <p class="mu" style="margin-top:6px">Pour l’APK Android, ajoute <code id="redirhint"></code> dans les URI de redirection autorisés de ton ID client Google.</p>
         </details>
         <p class="mu">Vos heures, notes, finances et photos sont stockées directement dans votre espace privé Google Drive (appDataFolder) au lieu d’une base Firebase.</p>
       </div>
@@ -381,7 +382,8 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
 
 <nav><button id="n1" class="on">Calendrier</button><button id="n3">Finances</button><button id="n2">Paramètres</button></nav>
 <script>
-var APP_VERSION="1.1.0",APP_BUILD=1;
+var APP_VERSION="1.2.0",APP_BUILD=2;
+try{if(window.AndroidOTA&&AndroidOTA.getAppVersion){var av=AndroidOTA.getAppVersion();if(av)APP_VERSION=av;}}catch(e){}
 var KEY="journal-travail-v1";
 var S={rate:25,cur:"CAD",hd:8,tf:"24h",days:{},notes:{},tx:[],goals:[],mod:0,dp:[]};
 try{
@@ -842,9 +844,39 @@ var fbInitPromise=initFirebaseAuth();
 function sched(){if(!G.email||!cachedAccessToken)return;clearTimeout(GT);GT=setTimeout(function(){sync(false,true)},2500)}
 function un(a,b){var o={};a.concat(b).forEach(function(x){o[x]=1});return Object.keys(o)}
 function allP(){return tx("readonly",function(s,res){var r=s.getAll();r.onsuccess=function(){res(r.result)}}).then(function(r){return r||mem.slice()})}
+var androidAuthWaiter=null;
+window.__onGoogleToken=function(payload){
+  var p=new URLSearchParams(String(payload||"").replace(/^[#?]/,""));
+  var tok=p.get("access_token"),err=p.get("error");
+  if(androidAuthWaiter){
+    var w=androidAuthWaiter;androidAuthWaiter=null;
+    if(tok){cachedAccessToken=tok;w.res(tok)}
+    else w.rej(new Error(err||"auth"));
+  }
+};
+function getPagesBaseUrl(){
+  var repo=getRepo(),pts=repo.split("/"),owner=(pts[0]||"").toLowerCase().replace(/[^a-z0-9-]/g,""),name=pts[1]||"";
+  if(name.toLowerCase().endsWith(".github.io"))return "https://"+name.toLowerCase()+"/";
+  return "https://"+owner+".github.io/"+name+"/";
+}
 function gtok(ia){
   return fbInitPromise.then(function(){
     if(cachedAccessToken)return cachedAccessToken;
+    if(window.AndroidOTA&&AndroidOTA.openExternalAuth){
+      if(!ia)return Promise.reject(new Error("reauth"));
+      var id=getClientId();
+      if(!id)return Promise.reject(new Error("config"));
+      return new Promise(function(res,rej){
+        androidAuthWaiter={res:res,rej:rej};
+        var redir=getPagesBaseUrl()+"oauth.html";
+        var u="https://accounts.google.com/o/oauth2/v2/auth?client_id="+encodeURIComponent(id)
+          +"&redirect_uri="+encodeURIComponent(redir)
+          +"&response_type=token"
+          +"&scope="+encodeURIComponent(SCOPES.join(" "))
+          +"&prompt=select_account";
+        AndroidOTA.openExternalAuth(u);
+      });
+    }
     if(G.fbReady&&G.fbSignIn){
       if(!ia)return Promise.reject(new Error("reauth"));
       return G.fbSignIn();
@@ -975,9 +1007,11 @@ function getRepo(){
   return s||window.GITHUB_REPO||"Gavosta/Journal-travail";
 }
 $("ghr").value=getRepo();
+$("redirhint").textContent=getPagesBaseUrl()+"oauth.html";
 $("ghr").onchange=function(){
   var v=this.value.trim();
   try{if(v)localStorage.setItem(REPO_KEY,v);else localStorage.removeItem(REPO_KEY)}catch(e){}
+  $("redirhint").textContent=getPagesBaseUrl()+"oauth.html";
 };
 $("aver").textContent="v"+APP_VERSION+" (#"+APP_BUILD+")";
 function cmpVer(a,b){
@@ -995,6 +1029,32 @@ function showUpBanner(ver,notes){
   $("upb").classList.remove("hide");
 }
 function applyOtaUpdate(){
+  if(window.AndroidOTA&&AndroidOTA.saveFile){
+    var repo=getRepo(),base="https://raw.githubusercontent.com/"+repo+"/main/";
+    var files=["index.html","config.js","manifest.webmanifest","version.json","oauth.html","firebase-applet-config.json"];
+    $("upgo").disabled=true;$("upgo").textContent="Téléchargement…";
+    Promise.all(files.map(function(f){
+      return fetch(base+f+"?t="+Date.now(),{cache:"no-store"}).then(function(r){
+        if(!r.ok)return null;
+        return r.text().then(function(txt){return{f:f,txt:txt}});
+      }).catch(function(){return null});
+    })).then(function(items){
+      var okIndex=false;
+      items.forEach(function(it){
+        if(it&&it.txt){
+          var saved=AndroidOTA.saveFile(it.f,it.txt);
+          if(it.f==="index.html"&&saved)okIndex=true;
+        }
+      });
+      if(okIndex){
+        AndroidOTA.reloadApp();
+      }else{
+        $("upgo").disabled=false;$("upgo").textContent="Mettre à jour";
+        $("upst").textContent="Échec du téléchargement depuis GitHub.";
+      }
+    });
+    return;
+  }
   var p=Promise.resolve();
   if(swReg){
     p=swReg.update().catch(function(){}).then(function(){
@@ -1033,6 +1093,24 @@ function checkUpdates(manual){
 }
 $("chkup").onclick=function(){checkUpdates(true)};
 
+window.__onAndroidBack=function(){
+  var ids=["cdl","vw","gd","xd","dl"];
+  for(var i=0;i<ids.length;i++){
+    var d=$(ids[i]);if(d&&d.open){d.close();return"handled"}
+  }
+  if($("p1").classList.contains("hide")){tab(1);return"handled"}
+  return"exit";
+};
+function syncAndroidBars(){
+  if(!window.AndroidOTA||!AndroidOTA.setSystemBars)return;
+  var dark=document.documentElement.getAttribute("data-theme")==="dark"||(document.documentElement.getAttribute("data-theme")!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches);
+  AndroidOTA.setSystemBars(!!dark);
+}
+if(window.matchMedia){
+  try{window.matchMedia("(prefers-color-scheme:dark)").addEventListener("change",syncAndroidBars)}catch(e){}
+}
+syncAndroidBars();
+
 document.addEventListener("visibilitychange",function(){
   if(!document.hidden){
     if(G.email&&cachedAccessToken)sync(false,true);
@@ -1045,7 +1123,7 @@ window.addEventListener("load",function(){
   if(G.email&&cachedAccessToken){gset("Connecté : "+G.email);sync(false,true)}
   checkUpdates(false);
 });
-if("serviceWorker" in navigator){
+if("serviceWorker" in navigator&&location.hostname!=="appassets.androidplatform.net"){
   navigator.serviceWorker.register("sw.js").then(function(reg){
     swReg=reg;
     reg.addEventListener("updatefound",function(){

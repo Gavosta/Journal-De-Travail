@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Numéro de version (ex. v1.1.0)"
-        default: "v1.1.0"
+        description: "Numéro de version (ex. v1.2.0)"
+        default: ""
 
 permissions:
   contents: write
@@ -44,7 +44,8 @@ jobs:
           elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
-            TAG="v1.1.${{ github.run_number }}"
+            BASE_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).version.split('.').slice(0,2).join('.'))}catch{console.log('1.2')}")
+            TAG="v${BASE_VER}.${{ github.run_number }}"
           fi
           CLEAN_VER="${TAG#v}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -66,8 +67,8 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
           REPO="${GITHUB_REPOSITORY#*/}"
           OWNER="${GITHUB_REPOSITORY%%/*}"
@@ -102,8 +103,6 @@ jobs:
 
           SHA256=$(keytool -list -v -keystore android/app/release.keystore -storepass "$KS_PASS" -alias "$K_ALIAS" \
             | grep -E "SHA256:|SHA-256:" | head -n1 | sed -E 's/.*SHA-?256:\s*//' | tr -d ' \r\n')
-          echo "SHA256=$SHA256"
-
           mkdir -p .well-known
           touch .nojekyll
           node -e "
@@ -121,21 +120,29 @@ jobs:
             fs.writeFileSync('.well-known/assetlinks.json', JSON.stringify(arr, null, 2) + '\n');
           "
 
-      - name: Créer le projet Android autonome (TWA)
+      - name: Créer l'application Android native autonome (WebView + OTA)
         run: |
-          URL="${{ steps.sign.outputs.url }}"
           PKG="${{ steps.sign.outputs.pkg }}"
           CLEAN_VER="${{ steps.meta.outputs.clean_ver }}"
           KS_PASS="${{ steps.sign.outputs.ks_pass }}"
           K_ALIAS="${{ steps.sign.outputs.k_alias }}"
           K_PASS="${{ steps.sign.outputs.k_pass }}"
+          PKG_DIR="${PKG//./\/}"
 
-          mkdir -p android/app/src/main/res/mipmap-xxxhdpi \
+          mkdir -p "android/app/src/main/java/$PKG_DIR" \
+                   android/app/src/main/assets/www/icons \
+                   android/app/src/main/res/mipmap-xxxhdpi \
                    android/app/src/main/res/mipmap-xxhdpi \
                    android/app/src/main/res/mipmap-xhdpi \
                    android/app/src/main/res/mipmap-hdpi \
                    android/app/src/main/res/values \
+                   android/app/src/main/res/values-night \
                    android/app/src/main/res/xml
+
+          # Embarquer les fichiers complets dans l'APK (jamais de 404 ni hors-ligne impossible)
+          cp index.html config.js manifest.webmanifest version.json oauth.html android/app/src/main/assets/www/
+          [ -f firebase-applet-config.json ] && cp firebase-applet-config.json android/app/src/main/assets/www/ || true
+          cp -r icons/* android/app/src/main/assets/www/icons/
 
           cp icons/icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cp icons/icon-192.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
@@ -145,18 +152,40 @@ jobs:
           cat > android/app/src/main/res/values/colors.xml <<EOF
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-            <color name="status_bar">#f6f7f9</color>
-            <color name="status_bar_dark">#111418</color>
-            <color name="nav_bar">#ffffff</color>
-            <color name="nav_bar_dark">#1b2026</color>
-            <color name="splash_bg">#2563eb</color>
+            <color name="bg">#f6f7f9</color>
+          </resources>
+          EOF
+
+          cat > android/app/src/main/res/values-night/colors.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <color name="bg">#111418</color>
+          </resources>
+          EOF
+
+          cat > android/app/src/main/res/values/styles.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+              <item name="android:windowBackground">@color/bg</item>
+            </style>
+          </resources>
+          EOF
+
+          cat > android/app/src/main/res/values-night/styles.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+              <item name="android:windowBackground">@color/bg</item>
+            </style>
           </resources>
           EOF
 
           cat > android/app/src/main/res/xml/filepaths.xml <<EOF
           <?xml version="1.0" encoding="utf-8"?>
           <paths>
-            <files-path name="twa_splash" path="twa_splash/" />
+            <cache-path name="camera" path="." />
+            <files-path name="ota" path="ota/" />
           </paths>
           EOF
 
@@ -210,9 +239,15 @@ jobs:
                 minifyEnabled false
               }
             }
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
           }
           dependencies {
-            implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+            implementation 'androidx.core:core:1.13.1'
+            implementation 'androidx.webkit:webkit:1.12.1'
+            implementation 'androidx.browser:browser:1.8.0'
           }
           EOF
 
@@ -220,13 +255,14 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET" />
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
             <application
               android:allowBackup="true"
               android:icon="@mipmap/ic_launcher"
               android:label="Journal de travail"
               android:supportsRtl="true"
               android:resizeableActivity="true"
-              android:theme="@android:style/Theme.Translucent.NoTitleBar">
+              android:theme="@style/AppTheme">
               <provider
                 android:name="androidx.core.content.FileProvider"
                 android:authorities="$PKG.fileprovider"
@@ -237,33 +273,307 @@ jobs:
                   android:resource="@xml/filepaths" />
               </provider>
               <activity
-                android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+                android:name=".MainActivity"
                 android:exported="true"
-                android:alwaysRetainTaskState="true"
                 android:launchMode="singleTask"
-                android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
-                <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="$URL" />
-                <meta-data android:name="android.support.customtabs.trusted.DISPLAY_MODE" android:value="standalone" />
-                <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/status_bar" />
-                <meta-data android:name="android.support.customtabs.trusted.DARK_STATUS_BAR_COLOR" android:resource="@color/status_bar_dark" />
-                <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/nav_bar" />
-                <meta-data android:name="android.support.customtabs.trusted.DARK_NAVIGATION_BAR_COLOR" android:resource="@color/nav_bar_dark" />
-                <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@mipmap/ic_launcher" />
-                <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/splash_bg" />
-                <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="$PKG.fileprovider" />
+                android:windowSoftInputMode="adjustResize"
+                android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                 <intent-filter>
                   <action android:name="android.intent.action.MAIN" />
                   <category android:name="android.intent.category.LAUNCHER" />
                 </intent-filter>
-                <intent-filter android:autoVerify="true">
+                <intent-filter>
                   <action android:name="android.intent.action.VIEW" />
                   <category android:name="android.intent.category.DEFAULT" />
                   <category android:name="android.intent.category.BROWSABLE" />
-                  <data android:scheme="https" android:host="$(echo "$URL" | sed -E 's|https://([^/]+)/.*|\1|')" />
+                  <data android:scheme="journaltravail" android:host="oauth" />
                 </intent-filter>
               </activity>
             </application>
           </manifest>
+          EOF
+
+          cat > "android/app/src/main/java/$PKG_DIR/MainActivity.java" <<EOF
+          package $PKG;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.res.Configuration;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.provider.MediaStore;
+          import android.view.ViewGroup;
+          import android.webkit.*;
+          import android.widget.FrameLayout;
+          import androidx.browser.customtabs.CustomTabsIntent;
+          import androidx.core.content.FileProvider;
+          import androidx.core.graphics.Insets;
+          import androidx.core.view.ViewCompat;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import androidx.webkit.WebViewAssetLoader;
+          import org.json.JSONObject;
+          import java.io.*;
+          import java.nio.charset.StandardCharsets;
+          import java.util.ArrayList;
+
+          public class MainActivity extends Activity {
+            private static final int FILE_CHOOSER_REQ = 1001;
+            private WebView webView;
+            private FrameLayout rootLayout;
+            private File otaDir;
+            private ValueCallback<Uri[]> fileCallback;
+            private Uri cameraUri;
+
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+              otaDir = new File(getFilesDir(), "ota");
+              if (!otaDir.exists()) otaDir.mkdirs();
+
+              rootLayout = new FrameLayout(this);
+              boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+              applySystemBarStyle(night);
+
+              ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsetsCompat.CONSUMED;
+              });
+
+              webView = new WebView(this);
+              webView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+              WebSettings s = webView.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              s.setDatabaseEnabled(true);
+              s.setMediaPlaybackRequiresUserGesture(false);
+              s.setUseWideViewPort(true);
+              s.setLoadWithOverviewMode(true);
+              s.setAllowFileAccess(false);
+              s.setSupportMultipleWindows(false);
+
+              WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                .setDomain("appassets.androidplatform.net")
+                .addPathHandler("/app/", path -> {
+                  String clean = path.replace("..", "");
+                  if (clean.isEmpty() || clean.equals("/")) clean = "index.html";
+                  if (clean.startsWith("/")) clean = clean.substring(1);
+                  String mime = guessMime(clean);
+                  File otaFile = new File(otaDir, clean);
+                  try {
+                    if (otaFile.exists() && otaFile.isFile()) {
+                      return new WebResourceResponse(mime, "UTF-8", new FileInputStream(otaFile));
+                    }
+                    InputStream is = getAssets().open("www/" + clean);
+                    return new WebResourceResponse(mime, "UTF-8", is);
+                  } catch (Exception e) {
+                    return null;
+                  }
+                })
+                .build();
+
+              webView.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                  return assetLoader.shouldInterceptRequest(request.getUrl());
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                  Uri uri = request.getUrl();
+                  String host = uri.getHost();
+                  if ("appassets.androidplatform.net".equals(host)) {
+                    return false;
+                  }
+                  if ("journaltravail".equals(uri.getScheme())) {
+                    deliverAuthRedirect(uri);
+                    return true;
+                  }
+                  try {
+                    new CustomTabsIntent.Builder().build().launchUrl(MainActivity.this, uri);
+                  } catch (Exception e) {
+                    try {
+                      startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (Exception ignored) {}
+                  }
+                  return true;
+                }
+              });
+
+              webView.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                  if (fileCallback != null) fileCallback.onReceiveValue(null);
+                  fileCallback = cb;
+
+                  Intent camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                  cameraUri = null;
+                  try {
+                    File img = File.createTempFile("photo_", ".jpg", getCacheDir());
+                    cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", img);
+                    camIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                    camIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                  } catch (Exception e) {
+                    camIntent = null;
+                  }
+
+                  Intent pickIntent = new Intent(Intent.ACTION_GET_CONTENT);
+                  pickIntent.addCategory(Intent.CATEGORY_OPENABLE);
+                  pickIntent.setType("image/*");
+                  if (params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    pickIntent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                  }
+
+                  Intent chooser = Intent.createChooser(pickIntent, "Sélectionner une image");
+                  if (camIntent != null) {
+                    chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camIntent});
+                  }
+                  try {
+                    startActivityForResult(chooser, FILE_CHOOSER_REQ);
+                  } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                  }
+                  return true;
+                }
+              });
+
+              webView.addJavascriptInterface(new OtaBridge(), "AndroidOTA");
+              rootLayout.addView(webView);
+              setContentView(rootLayout);
+
+              webView.loadUrl("https://appassets.androidplatform.net/app/index.html");
+              if (getIntent() != null) handleIntent(getIntent());
+            }
+
+            @Override
+            protected void onNewIntent(Intent intent) {
+              super.onNewIntent(intent);
+              handleIntent(intent);
+            }
+
+            private void handleIntent(Intent intent) {
+              Uri data = intent.getData();
+              if (data != null && "journaltravail".equals(data.getScheme())) {
+                deliverAuthRedirect(data);
+              }
+            }
+
+            private void deliverAuthRedirect(Uri uri) {
+              String frag = uri.getFragment();
+              String query = uri.getQuery();
+              String payload = frag != null && !frag.isEmpty() ? frag : (query != null ? query : "");
+              runOnUiThread(() -> {
+                if (webView != null) {
+                  webView.evaluateJavascript("window.__onGoogleToken && window.__onGoogleToken(" + JSONObject.quote(payload) + ")", null);
+                }
+              });
+            }
+
+            @Override
+            protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+              super.onActivityResult(requestCode, resultCode, data);
+              if (requestCode != FILE_CHOOSER_REQ || fileCallback == null) return;
+              Uri[] results = null;
+              if (resultCode == RESULT_OK) {
+                if (data != null && data.getClipData() != null) {
+                  int count = data.getClipData().getItemCount();
+                  results = new Uri[count];
+                  for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data != null && data.getData() != null) {
+                  results = new Uri[]{data.getData()};
+                } else if (cameraUri != null) {
+                  results = new Uri[]{cameraUri};
+                }
+              }
+              fileCallback.onReceiveValue(results);
+              fileCallback = null;
+            }
+
+            @Override
+            public void onBackPressed() {
+              if (webView == null) { super.onBackPressed(); return; }
+              webView.evaluateJavascript("window.__onAndroidBack ? window.__onAndroidBack() : 'exit'", value -> {
+                if (value != null && value.contains("handled")) return;
+                if (webView.canGoBack()) webView.goBack();
+                else finish();
+              });
+            }
+
+            private void applySystemBarStyle(boolean isDark) {
+              int bgColor = Color.parseColor(isDark ? "#111418" : "#f6f7f9");
+              int navColor = Color.parseColor(isDark ? "#1b2026" : "#ffffff");
+              rootLayout.setBackgroundColor(bgColor);
+              getWindow().setStatusBarColor(bgColor);
+              getWindow().setNavigationBarColor(navColor);
+              WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+              if (ctrl != null) {
+                ctrl.setAppearanceLightStatusBars(!isDark);
+                ctrl.setAppearanceLightNavigationBars(!isDark);
+              }
+            }
+
+            private String guessMime(String path) {
+              if (path.endsWith(".html")) return "text/html";
+              if (path.endsWith(".js")) return "application/javascript";
+              if (path.endsWith(".json")) return "application/json";
+              if (path.endsWith(".webmanifest")) return "application/manifest+json";
+              if (path.endsWith(".png")) return "image/png";
+              if (path.endsWith(".svg")) return "image/svg+xml";
+              return "application/octet-stream";
+            }
+
+            class OtaBridge {
+              @JavascriptInterface
+              public String getAppVersion() {
+                return "$CLEAN_VER";
+              }
+
+              @JavascriptInterface
+              public boolean saveFile(String name, String content) {
+                if (name == null || content == null || name.contains("..")) return false;
+                String clean = name.startsWith("/") ? name.substring(1) : name;
+                File target = new File(otaDir, clean);
+                if (target.getParentFile() != null) target.getParentFile().mkdirs();
+                try (FileOutputStream fos = new FileOutputStream(target)) {
+                  fos.write(content.getBytes(StandardCharsets.UTF_8));
+                  return true;
+                } catch (Exception e) {
+                  return false;
+                }
+              }
+
+              @JavascriptInterface
+              public void reloadApp() {
+                runOnUiThread(() -> {
+                  if (webView != null) webView.loadUrl("https://appassets.androidplatform.net/app/index.html");
+                });
+              }
+
+              @JavascriptInterface
+              public void openExternalAuth(String url) {
+                runOnUiThread(() -> {
+                  try {
+                    new CustomTabsIntent.Builder().build().launchUrl(MainActivity.this, Uri.parse(url));
+                  } catch (Exception e) {
+                    try {
+                      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception ignored) {}
+                  }
+                });
+              }
+
+              @JavascriptInterface
+              public void setSystemBars(boolean isDark) {
+                runOnUiThread(() -> applySystemBarStyle(isDark));
+              }
+            }
+          }
           EOF
 
       - name: Compiler l'APK signé
@@ -271,7 +581,6 @@ jobs:
         run: gradle assembleRelease -PvCode=${{ github.run_number }} --no-daemon
 
       - name: Publier la release GitHub (APK)
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
@@ -280,17 +589,24 @@ jobs:
           gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" "journal-travail-$TAG.apk" \
             --title "Journal de travail $TAG" \
-            --notes "Application Android autonome (mobile et tablette) avec mises à jour automatiques OTA depuis GitHub."
+            --notes "Application Android native autonome (sans barre navigateur ni erreur 404), adaptée mobile/tablette, format 12h/24h, Google Drive et mises à jour OTA GitHub."
 
       - uses: actions/upload-artifact@v4
         with:
           name: apk
           path: android/app/build/outputs/apk/release/app-release.apk
 
-      - name: Préparer le bundle GitHub Pages (OTA)
+      - name: Configurer GitHub Pages
+        id: pages
+        continue-on-error: true
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Préparer le bundle GitHub Pages (OTA & OAuth)
         run: |
           mkdir -p _site/.well-known
-          cp index.html config.js manifest.webmanifest sw.js version.json .nojekyll _site/
+          cp index.html config.js manifest.webmanifest sw.js version.json oauth.html .nojekyll _site/
           [ -f firebase-applet-config.json ] && cp firebase-applet-config.json _site/ || true
           cp -r icons _site/
           cp .well-known/assetlinks.json _site/.well-known/
@@ -307,7 +623,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Déployer sur GitHub Pages (Mises à jour OTA)
+      - name: Déployer sur GitHub Pages
         id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@v4
