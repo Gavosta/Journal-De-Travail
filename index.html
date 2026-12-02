@@ -247,6 +247,7 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
         <label for="ghr">Dépôt GitHub (utilisateur/dépôt)</label>
         <input id="ghr" type="text" placeholder="Gavosta/Journal-travail">
         <div class="mu" id="upst" style="margin-top:8px"></div>
+        <button class="pri hide" id="upgo2" type="button">Installer la mise à jour (OTA)</button>
         <button class="sec" id="chkup" type="button">Vérifier les mises à jour</button>
         <button class="sec hide" id="apkdl" type="button">Télécharger l’APK sur GitHub</button>
         <p class="mu">Les futures mises à jour sont récupérées directement depuis GitHub sans devoir retélécharger l’application sur téléphone ou tablette.</p>
@@ -1195,7 +1196,7 @@ $("impf").onchange=function(e){
 };
 
 /* GitHub OTA Update Checker */
-var REPO_KEY="jt-repo",swReg=null,pendingUpdate=null,pendingBuild=0,otaBranch="main",latestApkUrl="";
+var REPO_KEY="jt-repo",swReg=null,pendingUpdate=null,pendingBuild=0,pendingTag="",otaBranch="main",latestApkUrl="",checkingUpdates=false;
 function getRepo(){
   var s="";try{s=(localStorage.getItem(REPO_KEY)||"").trim()}catch(e){}
   return s||window.GITHUB_REPO||"Gavosta/Journal-travail";
@@ -1208,41 +1209,92 @@ $("ghr").onchange=function(){
   $("redirhint").textContent=getPagesBaseUrl()+"oauth.html";
 };
 $("aver").textContent="v"+APP_VERSION+" (#"+APP_BUILD+")";
-function showUpBanner(ver,notes,bld){
+function setUpdateButtons(busy,label){
+  [$("upgo"),$("upgo2")].forEach(function(b){
+    if(!b)return;
+    b.disabled=!!busy;
+    if(label)b.textContent=label;
+  });
+}
+function showUpBanner(ver,notes,bld,tag){
   pendingUpdate=ver;
   pendingBuild=+bld||0;
+  pendingTag=tag||"";
   $("upt").textContent="Mise à jour v"+ver+" disponible";
   $("upd").textContent=notes||"Actualiser depuis GitHub sans retélécharger l’application.";
-  $("upgo").disabled=false;$("upgo").textContent="Mettre à jour";
+  setUpdateButtons(false,"Mettre à jour");
+  if($("upgo2"))$("upgo2").textContent="Installer la mise à jour v"+ver+" (OTA)";
   $("upb").classList.remove("hide");
+  if($("upgo2"))$("upgo2").classList.remove("hide");
+}
+function hideUpBanner(){
+  $("upb").classList.add("hide");
+  if($("upgo2"))$("upgo2").classList.add("hide");
 }
 function openApkDownload(){
-  var repo=getRepo(),url=latestApkUrl||("https://github.com/"+repo+"/releases/latest");
+  var repo=getRepo().replace(/^https?:\/\/github\.com\//i,"").replace(/\.git$/i,"").replace(/\/+$/,"");
+  var url=latestApkUrl||("https://github.com/"+repo+"/releases");
   if(window.AndroidOTA&&AndroidOTA.openExternalAuth){AndroidOTA.openExternalAuth(url)}
   else{location.href=url}
 }
 $("apkdl").onclick=openApkDownload;
 function fetchRawFromBranches(repo,file,branches){
-  var list=branches.slice();
+  var list=branches.slice(),lastStatus=0;
   function next(){
-    if(!list.length)return Promise.resolve(null);
+    if(!list.length)return Promise.resolve({status:lastStatus,ok:false});
     var br=list.shift();
     return fetch("https://raw.githubusercontent.com/"+repo+"/"+br+"/"+file+"?t="+Date.now(),{cache:"no-store"}).then(function(r){
+      lastStatus=r.status;
       if(!r.ok)return next();
-      return r.text().then(function(txt){return{branch:br,txt:txt}});
+      return r.text().then(function(txt){return{branch:br,txt:txt,status:r.status,ok:true}});
     }).catch(function(){return next()});
   }
   return next();
 }
+function fetchGithubReleaseInfo(repo){
+  var hdr={Accept:"application/vnd.github+json"};
+  function parseRel(rel){
+    if(!rel||!rel.tag_name)return null;
+    var ver=String(rel.tag_name).replace(/^v/i,"").trim();
+    var apk=(rel.assets||[]).find(function(a){return a&&a.name&&/\.apk$/i.test(a.name)});
+    latestApkUrl=(apk&&apk.browser_download_url)||rel.html_url||"";
+    return{version:ver,build:0,notes:rel.body||"",tag:rel.tag_name,fromRelease:true};
+  }
+  return fetch("https://api.github.com/repos/"+repo+"/releases/latest?t="+Date.now(),{cache:"no-store",headers:hdr}).then(function(r){
+    if(r.ok)return r.json().then(function(rel){return{data:parseRel(rel),status:r.status}});
+    if(r.status===404){
+      return fetch("https://api.github.com/repos/"+repo+"/releases?per_page=1&t="+Date.now(),{cache:"no-store",headers:hdr}).then(function(r2){
+        if(r2.ok)return r2.json().then(function(arr){
+          var rel=Array.isArray(arr)&&arr[0]?arr[0]:null;
+          if(rel)return{data:parseRel(rel),status:r2.status};
+          return fetch("https://api.github.com/repos/"+repo+"/tags?per_page=1&t="+Date.now(),{cache:"no-store",headers:hdr}).then(function(r3){
+            if(!r3.ok)return{data:null,status:r3.status};
+            return r3.json().then(function(tags){
+              var tg=Array.isArray(tags)&&tags[0]?tags[0]:null;
+              if(!tg||!tg.name)return{data:null,status:r3.status};
+              latestApkUrl="https://github.com/"+repo+"/releases/tag/"+encodeURIComponent(tg.name);
+              return{data:{version:String(tg.name).replace(/^v/i,"").trim(),build:0,notes:"",tag:tg.name,fromRelease:true},status:r3.status};
+            });
+          });
+        });
+        return{data:null,status:r2.status};
+      });
+    }
+    return{data:null,status:r.status};
+  }).catch(function(){return{data:null,status:0}});
+}
 function applyOtaUpdate(){
   if(window.AndroidOTA&&AndroidOTA.saveFile){
     var repo=getRepo(),files=["config.js","manifest.webmanifest","version.json","oauth.html","firebase-applet-config.json"];
-    var branches=[otaBranch||"main","main","master"].filter(function(v,i,a){return v&&a.indexOf(v)===i});
-    $("upgo").disabled=true;$("upgo").textContent="Téléchargement…";
+    var branches=[pendingTag,otaBranch||"main","main","master"].filter(function(v,i,a){return v&&a.indexOf(v)===i});
+    setUpdateButtons(true,"Téléchargement…");
     $("upd").textContent="Téléchargement de la mise à jour depuis GitHub…";
     $("upst").textContent="Téléchargement de la mise à jour depuis GitHub…";
     fetchRawFromBranches(repo,"index.html",branches).then(function(idx){
-      if(!idx||!idx.txt||idx.txt.indexOf("APP_VERSION")<0){
+      if(!idx||!idx.ok||!idx.txt||idx.txt.indexOf("APP_VERSION")<0){
+        if(idx&&idx.status===404){
+          throw new Error("Dépôt GitHub privé ou fichier introuvable (404). Télécharge l’APK directement sur GitHub.");
+        }
         throw new Error("Fichier index.html introuvable sur GitHub ("+repo+")");
       }
       var br=idx.branch,base="https://raw.githubusercontent.com/"+repo+"/"+br+"/";
@@ -1264,18 +1316,21 @@ function applyOtaUpdate(){
           if(newVer)localStorage.setItem("jt-ota-ver",String(newVer));
           if(newBuild)localStorage.setItem("jt-ota-build",String(newBuild));
         }catch(e){}
-        $("upgo").textContent="Redémarrage…";
+        setUpdateButtons(true,"Redémarrage…");
         AndroidOTA.reloadApp();
       });
     }).catch(function(err){
       var msg=(err&&err.message)?err.message:"Échec du téléchargement depuis GitHub.";
-      $("upgo").disabled=false;$("upgo").textContent="Réessayer";
-      $("upd").textContent=msg+(latestApkUrl?" — Tu peux aussi télécharger l’APK dans Paramètres.":"");
+      setUpdateButtons(false,"Réessayer");
+      if($("upgo2"))$("upgo2").textContent="Réessayer la mise à jour (OTA)";
+      $("upd").textContent=msg;
       $("upst").textContent=msg;
+      $("apkdl").textContent="Télécharger l’APK sur GitHub";
       $("apkdl").classList.remove("hide");
     });
     return;
   }
+  setUpdateButtons(true,"Actualisation…");
   var p=Promise.resolve();
   if(swReg){
     p=swReg.update().catch(function(){}).then(function(){
@@ -1286,47 +1341,78 @@ function applyOtaUpdate(){
   if("caches" in window){
     p=p.then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){});
   }
-  p.then(function(){location.reload()});
+  p.then(function(){
+    var base=location.href.split("?")[0].split("#")[0];
+    location.replace(base+"?ota="+Date.now());
+  });
 }
 $("upgo").onclick=applyOtaUpdate;
+if($("upgo2"))$("upgo2").onclick=applyOtaUpdate;
 function checkUpdates(manual){
-  var repo=getRepo(),isNative=!!window.AndroidOTA;
-  if(manual)$("upst").textContent="Vérification sur GitHub…";
+  if(checkingUpdates)return Promise.resolve();
+  var repo=getRepo().replace(/^https?:\/\/github\.com\//i,"").replace(/\.git$/i,"").replace(/\/+$/,"");
+  var isNative=!!window.AndroidOTA;
+  checkingUpdates=true;
+  if(manual){
+    $("chkup").disabled=true;
+    $("chkup").textContent="Vérification…";
+    $("upst").textContent="Vérification sur GitHub ("+repo+")…";
+  }
   var localCheck=isNative?Promise.resolve(null):fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+  var pagesCheck=fetch(getPagesBaseUrl()+"version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){
+    return r.ok?r.json().then(function(d){return{data:d,status:r.status}}):{data:null,status:r.status};
+  }).catch(function(){return{data:null,status:0}});
   var ghRaw=fetchRawFromBranches(repo,"version.json",["main","master"]).then(function(res){
-    if(!res)return null;
+    if(!res||!res.ok)return{data:null,status:res?res.status:0};
     otaBranch=res.branch;
-    try{return JSON.parse(res.txt)}catch(e){return null}
+    try{return{data:JSON.parse(res.txt),status:res.status}}catch(e){return{data:null,status:res.status}}
   });
-  var ghRel=fetch("https://api.github.com/repos/"+repo+"/releases/latest?t="+Date.now(),{cache:"no-store",headers:{Accept:"application/vnd.github+json"}}).then(function(r){
-    return r.ok?r.json():null;
-  }).then(function(rel){
-    if(!rel||!rel.tag_name)return null;
-    var ver=String(rel.tag_name).replace(/^v/i,"").trim();
-    var apk=(rel.assets||[]).find(function(a){return a&&a.name&&/\.apk$/i.test(a.name)});
-    latestApkUrl=(apk&&apk.browser_download_url)||rel.html_url||"";
-    return{version:ver,build:0,notes:rel.body||"",fromRelease:true};
-  }).catch(function(){return null});
-  return Promise.all([localCheck,ghRaw,ghRel]).then(function(res){
+  var ghRel=fetchGithubReleaseInfo(repo);
+  return Promise.all([localCheck,pagesCheck,ghRaw,ghRel]).then(function(res){
+    checkingUpdates=false;
+    if(manual){$("chkup").disabled=false;$("chkup").textContent="Vérifier les mises à jour"}
+    var lData=res[0],pg=res[1]||{data:null,status:0},rw=res[2]||{data:null,status:0},rl=res[3]||{data:null,status:0};
+    var candidates=[lData,pg.data,rw.data,rl.data].filter(Boolean);
     var best=null;
-    res.forEach(function(v){
+    candidates.forEach(function(v){
       if(!v||!v.version)return;
       if(!best||cmpVer(v.version,best.version)>0||(cmpVer(v.version,best.version)===0&&(+v.build||0)>(+best.build||0)))best=v;
     });
     $("achk").textContent=fmtClockDate(new Date());
     var isNewer=!!best&&(cmpVer(best.version,APP_VERSION)>0||(cmpVer(best.version,APP_VERSION)===0&&(+best.build||0)>APP_BUILD));
+    var anyRemoteOk=(pg.status>=200&&pg.status<300)||(rw.status>=200&&rw.status<300)||(rl.status>=200&&rl.status<300);
     if(isNewer){
-      showUpBanner(best.version,best.notes||"",best.build);
-      $("upst").textContent="Nouvelle version v"+best.version+" prête à installer.";
-      if(latestApkUrl)$("apkdl").classList.remove("hide");
-    }else{
-      $("upb").classList.add("hide");
+      showUpBanner(best.version,best.notes||"",best.build,best.tag||"");
+      $("upst").textContent="Nouvelle version v"+best.version+" disponible ! Appuie sur Installer la mise à jour (OTA) ou télécharge l’APK.";
+      $("apkdl").textContent=latestApkUrl&&/\.apk(\?|$)/i.test(latestApkUrl)?"Télécharger l’APK v"+best.version:"Ouvrir la release v"+best.version+" sur GitHub";
+      $("apkdl").classList.remove("hide");
+    }else if(anyRemoteOk||lData){
+      hideUpBanner();
       $("apkdl").classList.add("hide");
       if(manual)$("upst").textContent="Application à jour (v"+APP_VERSION+").";
+    }else{
+      hideUpBanner();
+      var statuses=[rl.status,rw.status,pg.status];
+      if(statuses.indexOf(404)>=0){
+        $("apkdl").textContent="Ouvrir les releases sur GitHub";
+        $("apkdl").classList.remove("hide");
+        if(manual)$("upst").textContent="Dépôt GitHub « "+repo+" » introuvable ou privé (404). Passe le dépôt en Public sur GitHub pour activer la vérification automatique, ou ouvre les releases dans le navigateur.";
+      }else if(statuses.indexOf(403)>=0||statuses.indexOf(429)>=0){
+        $("apkdl").textContent="Ouvrir les releases sur GitHub";
+        $("apkdl").classList.remove("hide");
+        if(manual)$("upst").textContent="Limite GitHub temporairement atteinte. Réessaie plus tard ou ouvre directement les releases sur GitHub.";
+      }else{
+        if(manual)$("upst").textContent="Impossible de joindre GitHub hors ligne.";
+      }
     }
     if(swReg)swReg.update().catch(function(){});
   }).catch(function(){
-    if(manual)$("upst").textContent="Impossible de joindre GitHub hors ligne.";
+    checkingUpdates=false;
+    if(manual){
+      $("chkup").disabled=false;
+      $("chkup").textContent="Vérifier les mises à jour";
+      $("upst").textContent="Impossible de joindre GitHub hors ligne.";
+    }
   });
 }
 $("chkup").onclick=function(){checkUpdates(true)};
