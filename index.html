@@ -282,7 +282,7 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
           <label for="gcid">ID client Google (.apps.googleusercontent.com)</label>
           <input id="gcid" type="text" placeholder="Ex. 123456-abc.apps.googleusercontent.com">
           <button class="sec" id="gcsv" type="button">Enregistrer l’ID client</button>
-          <p class="mu" style="margin-top:6px">Pour l’APK Android, ajoute <code id="redirhint"></code> dans les URI de redirection autorisés de ton ID client Google.</p>
+          <p class="mu" style="margin-top:6px">Laisse vide pour utiliser la connexion intégrée. Si tu utilises ton propre ID client, ajoute <code id="redirhint"></code> dans ses URI de redirection autorisés.</p>
         </details>
         <p class="mu">Vos heures, notes, finances et photos sont stockées directement dans votre espace privé Google Drive (appDataFolder) au lieu d’une base Firebase.</p>
       </div>
@@ -811,12 +811,22 @@ function gui(){
     else $("gpic").classList.add("hide");
   }
 }
+function hasCustomClientId(){
+  var local="";try{local=(localStorage.getItem(CID_KEY)||"").trim()}catch(e){}
+  if(local)return true;
+  var w=window.GOOGLE_CLIENT_ID||"";
+  return !!(w&&w.indexOf("COLLE")!==0);
+}
+var fbCfgPromise=fetch("firebase-applet-config.json",{cache:"no-cache"}).then(function(r){
+  return r.ok?r.json():null;
+}).then(function(cfg){
+  if(cfg&&cfg.apiKey)fbConfig=cfg;
+  return fbConfig;
+}).catch(function(){return null});
 function initFirebaseAuth(){
-  return fetch("firebase-applet-config.json",{cache:"no-cache"}).then(function(r){
-    return r.ok?r.json():null;
-  }).then(function(cfg){
+  return fbCfgPromise.then(function(cfg){
     if(!cfg||!cfg.apiKey)return null;
-    fbConfig=cfg;
+    if(window.AndroidOTA&&AndroidOTA.startGoogleAuth)return null;
     return Promise.all([
       import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js")
@@ -875,7 +885,13 @@ window.__onGoogleToken=function(payload){
   var tok=p.get("access_token"),err=p.get("error");
   if(androidAuthWaiter){
     var w=androidAuthWaiter;androidAuthWaiter=null;
-    if(tok){cachedAccessToken=tok;w.res(tok)}
+    if(tok){
+      cachedAccessToken=tok;
+      if(p.get("email"))G.email=p.get("email");
+      if(p.get("name"))G.name=p.get("name");
+      if(p.get("pic"))G.pic=p.get("pic");
+      w.res(tok);
+    }
     else w.rej(new Error(err||"auth"));
   }
 };
@@ -887,6 +903,13 @@ function getPagesBaseUrl(){
 function gtok(ia){
   return fbInitPromise.then(function(){
     if(cachedAccessToken)return cachedAccessToken;
+    if(window.AndroidOTA&&AndroidOTA.startGoogleAuth&&fbConfig&&fbConfig.apiKey&&!hasCustomClientId()){
+      if(!ia)return Promise.reject(new Error("reauth"));
+      return new Promise(function(res,rej){
+        androidAuthWaiter={res:res,rej:rej};
+        AndroidOTA.startGoogleAuth(JSON.stringify(fbConfig),SCOPES.join(" "));
+      });
+    }
     if(window.AndroidOTA&&AndroidOTA.openExternalAuth){
       if(!ia)return Promise.reject(new Error("reauth"));
       var id=getClientId();
@@ -964,6 +987,10 @@ function sync(ia,autoSkipPrompt){
     G.busy=false;gui();
     if(e.message==="reauth"){
       gset("Connecté : "+G.email+" · Touche Synchroniser pour actualiser Google Drive.");
+      return;
+    }
+    if(e.message==="cancelled"){
+      gset(G.email?"Connexion annulée. Touche Synchroniser pour réessayer.":"Connexion annulée.");
       return;
     }
     gset(e.message==="config"?"Connexion Google non configurée : ajoute ton ID client dans config.js ou ci-dessous.":G.email?"Reconnexion requise ou hors ligne. Touche Synchroniser avec Google Drive.":"Connexion Google impossible ("+e.message+").");
