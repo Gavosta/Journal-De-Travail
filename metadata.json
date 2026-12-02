@@ -1,0 +1,5 @@
+{
+  "name": "Journal de travail",
+  "description": "Application de suivi des heures de travail, notes, photos et finances personnelles.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,131 @@
+name: Construire l'APK Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numéro de version (ex. v1.0)"
+        default: "v1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Créer le projet Android
+        run: |
+          REPO="${GITHUB_REPOSITORY#*/}"
+          OWNER="${GITHUB_REPOSITORY%%/*}"
+          SLUG=$(echo "$OWNER" | tr 'A-Z' 'a-z' | tr -dc 'a-z0-9')
+          case "$REPO" in
+            *.github.io) URL="https://$(echo "$REPO" | tr 'A-Z' 'a-z')/" ;;
+            *) URL="https://${SLUG}.github.io/${REPO}/" ;;
+          esac
+          PKG="app.journal.u${SLUG}"
+          echo "Adresse de l'appli : $URL"
+          echo "Identifiant Android : $PKG"
+
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          cp icons/icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+          cat > android/settings.gradle <<EOF
+          pluginManagement {
+            repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+            repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "Journal"
+          include ':app'
+          EOF
+
+          cat > android/build.gradle <<EOF
+          plugins {
+            id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat > android/gradle.properties <<EOF
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g
+          EOF
+
+          cat > android/app/build.gradle <<EOF
+          plugins {
+            id 'com.android.application'
+          }
+          android {
+            namespace '$PKG'
+            compileSdk 34
+            defaultConfig {
+              applicationId '$PKG'
+              minSdk 23
+              targetSdk 34
+              versionCode (project.findProperty('vCode') ?: '1') as int
+              versionName '1.0'
+            }
+          }
+          dependencies {
+            implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+          }
+          EOF
+
+          cat > android/app/src/main/AndroidManifest.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <application
+              android:allowBackup="true"
+              android:icon="@mipmap/ic_launcher"
+              android:label="Journal de travail"
+              android:supportsRtl="true"
+              android:theme="@android:style/Theme.Translucent.NoTitleBar">
+              <activity
+                android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+                android:exported="true"
+                android:alwaysRetainTaskState="true"
+                android:launchMode="singleTask">
+                <meta-data
+                  android:name="android.support.customtabs.trusted.DEFAULT_URL"
+                  android:value="$URL" />
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+
+      - name: Compiler l'APK
+        working-directory: android
+        run: gradle assembleDebug -PvCode=${{ github.run_number }} --no-daemon
+
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "journal-travail-$TAG.apk"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" "journal-travail-$TAG.apk" \
+            --title "Journal de travail $TAG" \
+            --notes "APK Android à installer sur le téléphone."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
