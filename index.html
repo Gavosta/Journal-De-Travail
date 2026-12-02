@@ -245,7 +245,7 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
         <div class="row"><span>Version installée</span><b id="aver">v1.1.0</b></div>
         <div class="row"><span>Dernière vérification</span><span id="achk" class="mu">—</span></div>
         <label for="ghr">Dépôt GitHub (utilisateur/dépôt)</label>
-        <input id="ghr" type="text" placeholder="Gavosta/Journal-travail">
+        <input id="ghr" type="text" placeholder="Gavosta/Journal-De-Travail">
         <div class="mu" id="upst" style="margin-top:8px"></div>
         <button class="pri hide" id="upgo2" type="button">Installer la mise à jour (OTA)</button>
         <button class="sec" id="chkup" type="button">Vérifier les mises à jour</button>
@@ -1199,7 +1199,13 @@ $("impf").onchange=function(e){
 var REPO_KEY="jt-repo",swReg=null,pendingUpdate=null,pendingBuild=0,pendingTag="",otaBranch="main",latestApkUrl="",checkingUpdates=false;
 function getRepo(){
   var s="";try{s=(localStorage.getItem(REPO_KEY)||"").trim()}catch(e){}
-  return s||window.GITHUB_REPO||"Gavosta/Journal-travail";
+  if(s&&s.toLowerCase()==="gavosta/journal-travail"){
+    s="Gavosta/Journal-De-Travail";
+    try{localStorage.setItem(REPO_KEY,s)}catch(e){}
+  }
+  var w=window.GITHUB_REPO||"";
+  if(w.toLowerCase()==="gavosta/journal-travail")w="Gavosta/Journal-De-Travail";
+  return s||w||"Gavosta/Journal-De-Travail";
 }
 $("ghr").value=getRepo();
 $("redirhint").textContent=getPagesBaseUrl()+"oauth.html";

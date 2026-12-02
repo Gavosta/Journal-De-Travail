@@ -22,7 +22,7 @@ app.get('/config.js', (req, res, next) => {
   if (envClientId || envRepo) {
     res.type('application/javascript');
     const cid = envClientId || 'COLLE_TON_IDENTIFIANT_CLIENT_ICI';
-    const repo = envRepo || 'Gavosta/Journal-travail';
+    const repo = envRepo || 'Gavosta/Journal-De-Travail';
     return res.send(
       `window.GOOGLE_CLIENT_ID = ${JSON.stringify(cid)};\nwindow.GITHUB_REPO = ${JSON.stringify(repo)};\n`
     );

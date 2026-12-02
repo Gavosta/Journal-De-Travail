@@ -64,6 +64,9 @@ jobs:
             data.repo = '${{ github.repository }}';
             data.updatedAt = new Date().toISOString();
             fs.writeFileSync('version.json', JSON.stringify(data, null, 2) + '\n');
+            let cfg = fs.readFileSync('config.js', 'utf8');
+            cfg = cfg.replace(/window\.GITHUB_REPO\s*=\s*["'][^"']*["'];?/, 'window.GITHUB_REPO = "' + '${{ github.repository }}' + '";');
+            fs.writeFileSync('config.js', cfg);
           "
 
       - name: Restaurer la clé de signature Android

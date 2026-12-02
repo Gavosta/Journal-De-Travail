@@ -1,6 +1,6 @@
 {
   "version": "1.2.0",
   "build": 2,
-  "repo": "Gavosta/Journal-travail",
+  "repo": "Gavosta/Journal-De-Travail",
   "notes": "Application Android native autonome (sans barre navigateur ni 404), zone sécurisée mobile/tablette, format 12h/24h et mises à jour OTA GitHub."
 }
