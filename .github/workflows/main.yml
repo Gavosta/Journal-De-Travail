@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version_tag: ${{ steps.meta.outputs.tag }}
+      pages_enabled: ${{ steps.check_pages.outputs.enabled }}
     steps:
       - uses: actions/checkout@v4
 
@@ -596,14 +597,24 @@ jobs:
           name: apk
           path: android/app/build/outputs/apk/release/app-release.apk
 
+      - name: Vérifier si GitHub Pages est activé
+        id: check_pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages non activé dans Settings > Pages — étape ignorée (APK et OTA GitHub restent actifs)."
+          fi
+
       - name: Configurer GitHub Pages
-        id: pages
-        continue-on-error: true
+        if: steps.check_pages.outputs.enabled == 'true'
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Préparer le bundle GitHub Pages (OTA & OAuth)
+        if: steps.check_pages.outputs.enabled == 'true'
         run: |
           mkdir -p _site/.well-known
           cp index.html config.js manifest.webmanifest sw.js version.json oauth.html .nojekyll _site/
@@ -612,12 +623,13 @@ jobs:
           cp .well-known/assetlinks.json _site/.well-known/
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.check_pages.outputs.enabled == 'true'
         with:
           path: _site
 
   deploy_pages:
     needs: build_and_release
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: needs.build_and_release.outputs.pages_enabled == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -625,5 +637,4 @@ jobs:
     steps:
       - name: Déployer sur GitHub Pages
         id: deployment
-        continue-on-error: true
         uses: actions/deploy-pages@v4
