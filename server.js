@@ -10,7 +10,7 @@ const PORT = 3000;
 
 app.use((req, res, next) => {
   const blocked = ['/server.js', '/package.json', '/package-lock.json', '/bun.lock'];
-  if (blocked.includes(req.path) || req.path.startsWith('/.github')) {
+  if (blocked.includes(req.path) || req.path.startsWith('/.github') || req.path.startsWith('/scripts')) {
     return res.status(404).end();
   }
   next();
