@@ -4,59 +4,109 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Journal de travail</title>
+<meta name="description" content="Suivi des heures de travail (12h/24h), notes, photos, finances et synchronisation Google Drive.">
+<meta property="og:title" content="Journal de travail">
+<meta property="og:description" content="Suivi des heures de travail (12h/24h), notes, photos, finances et synchronisation Google Drive.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7480;--ac:#2563eb;--w:#dbeafe;--c:#fef3c7;--v:#dcfce7;--bd:#e3e6ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b2026;--tx:#eef1f4;--mu:#9aa4b0;--ac:#6ea0ff;--w:#1e3a6e;--c:#5a4a14;--v:#1d4a2c;--bd:#2c333b;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#111418;--card:#1b2026;--tx:#eef1f4;--mu:#9aa4b0;--ac:#6ea0ff;--w:#1e3a6e;--c:#5a4a14;--v:#1d4a2c;--bd:#2c333b;color-scheme:dark}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding-bottom:70px}
-main{max-width:480px;margin:0 auto;padding:12px}
+:root{
+  --bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7480;--ac:#2563eb;
+  --w:#dbeafe;--c:#fef3c7;--v:#dcfce7;--bd:#e3e6ea;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#111418;--card:#1b2026;--tx:#eef1f4;--mu:#9aa4b0;--ac:#6ea0ff;
+    --w:#1e3a6e;--c:#5a4a14;--v:#1d4a2c;--bd:#2c333b;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111418;--card:#1b2026;--tx:#eef1f4;--mu:#9aa4b0;--ac:#6ea0ff;
+  --w:#1e3a6e;--c:#5a4a14;--v:#1d4a2c;--bd:#2c333b;color-scheme:dark;
+}
+html{scroll-padding-top:calc(var(--safe-t) + 12px);-webkit-text-size-adjust:100%}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  min-height:100vh;min-height:100dvh;
+  padding-top:calc(var(--safe-t) + 8px);
+  padding-bottom:calc(74px + var(--safe-b));
+  padding-left:var(--safe-l);padding-right:var(--safe-r);
+  overscroll-behavior-y:contain;overflow-x:hidden;
+}
+.safe-top{
+  position:fixed;top:0;left:0;right:0;height:var(--safe-t);
+  background:var(--bg);z-index:60;pointer-events:none;
+}
+main{max-width:520px;margin:0 auto;padding:6px 12px 12px}
+@media (min-width:768px){
+  main{max-width:920px;padding:12px 20px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
-.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .hd h2{margin:0;font-size:18px;text-transform:capitalize}
-button,select,input{font:inherit;color:var(--tx)}
-.ib{background:none;border:1px solid var(--bd);border-radius:10px;width:40px;height:40px;font-size:18px;color:var(--tx)}
+button,select,input,textarea{font:inherit;color:var(--tx);touch-action:manipulation}
+button{cursor:pointer}
+.ib{background:none;border:1px solid var(--bd);border-radius:10px;width:40px;height:40px;font-size:18px;color:var(--tx);flex-shrink:0}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.dn{text-align:center;font-size:12px;color:var(--mu);padding:2px 0}
-.d{aspect-ratio:1/1.1;border:1px solid transparent;border-radius:10px;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;padding:0;position:relative}
-.d small{font-size:10px;color:var(--mu);line-height:1.1}
+.dn{text-align:center;font-size:12px;color:var(--mu);padding:2px 0;font-weight:600}
+.d{
+  aspect-ratio:1/1.15;border:1px solid transparent;border-radius:10px;background:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:14px;padding:2px 1px;position:relative;min-width:0;overflow:hidden;
+}
+.d small{font-size:10px;color:var(--mu);line-height:1.15;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .d.w{background:var(--w)}.d.c{background:var(--c)}.d.v{background:var(--v)}
 .d.t{border-color:var(--ac)}.d.s{outline:2px solid var(--ac)}
 .d.o{visibility:hidden}
 .leg{display:flex;gap:10px;font-size:12px;color:var(--mu);margin-top:8px;flex-wrap:wrap}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .seg{display:flex;gap:6px;margin-bottom:10px}
-.seg button{flex:1;padding:8px;border-radius:10px;border:1px solid var(--bd);background:none}
-.seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.seg button{flex:1;padding:8px 6px;border-radius:10px;border:1px solid var(--bd);background:none}
+.seg button.on{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600}
 .big{font-size:28px;font-weight:700}
-.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--bd)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)}
 .row:last-child{border:0}
-.mu{color:var(--mu);font-size:13px}
+.mu{color:var(--mu);font-size:13px;line-height:1.4}
 label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
-.pri{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:11px 14px;width:100%;margin-top:10px}
-.sec{background:none;border:1px solid var(--bd);border-radius:10px;padding:11px 14px;width:100%;margin-top:8px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;padding:12px;background:none;border:0;font-size:14px;color:var(--mu)}
+.pri{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:11px 14px;width:100%;margin-top:10px;font-weight:600}
+.sec{background:none;border:1px solid var(--bd);border-radius:10px;padding:10px 14px;width:100%;margin-top:8px}
+.dng{background:none;border:1px solid rgba(220,38,38,.4);border-radius:10px;padding:10px 14px;width:100%;margin-top:8px;color:#dc2626}
+nav{
+  position:fixed;left:0;right:0;bottom:0;display:flex;
+  background:var(--card);border-top:1px solid var(--bd);
+  padding-bottom:var(--safe-b);padding-left:var(--safe-l);padding-right:var(--safe-r);
+  z-index:50;
+}
+nav button{flex:1;padding:12px 6px;min-height:48px;background:none;border:0;font-size:14px;color:var(--mu)}
 nav button.on{color:var(--ac);font-weight:700}
-dialog{border:1px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx);width:min(92vw,360px);padding:16px}
+dialog{
+  border:1px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx);
+  width:min(94vw,400px);padding:16px;
+  max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 24px);overflow:auto;
+}
 dialog::backdrop{background:#0008}
-.hide{display:none}
+.hide{display:none!important}
 .bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ac)}
 .tr{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--bd);padding:9px 0;text-align:left;color:var(--tx);font:inherit}
 .tr:last-child{border:0}
-textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);font:inherit;color:var(--tx);resize:vertical;min-height:60px}
-.d.n::after{content:"";position:absolute;top:4px;right:5px;width:9px;height:9px;border-radius:50%;background:#f59e0b;border:1.5px solid var(--card)}
-dialog{max-height:88vh;overflow:auto}
-textarea{min-height:84px}
+textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);font:inherit;color:var(--tx);resize:vertical;min-height:84px}
+.d.n::after{content:"";position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:50%;background:#f59e0b;border:1.5px solid var(--card)}
 .note{border-left:5px solid;border-radius:10px;padding:10px 12px;margin-bottom:8px;white-space:pre-wrap;font-size:15px;line-height:1.4}
 .note b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
 .nd{background:rgba(245,158,11,.18);border-color:#f59e0b}
@@ -64,73 +114,233 @@ textarea{min-height:84px}
 .ths{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .ths img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--bd)}
 .d.p::before{content:"📷";position:absolute;top:2px;left:3px;font-size:9px}
+.tbox{border:1px solid var(--bd);border-radius:12px;padding:10px;background:var(--bg);margin-top:8px}
+.trow{display:flex;gap:6px;align-items:center}
+.trow select{flex:1;padding:8px 6px;min-width:0;background:var(--card)}
+.ampm{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;flex-shrink:0}
+.ampm button{border:0;background:var(--card);padding:8px 10px;font-size:13px;font-weight:600;color:var(--mu)}
+.ampm button.on{background:var(--ac);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{border:1px solid var(--bd);background:var(--card);border-radius:8px;padding:6px 10px;font-size:13px;flex:1;min-width:54px;text-align:center}
+.chip:active,.pri:active,.sec:active{opacity:.8}
+.upb{
+  background:rgba(37,99,235,.12);border:1px solid var(--ac);border-radius:12px;
+  padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.upb button{width:auto;margin:0;padding:8px 12px;font-size:13px;white-space:nowrap}
+.gsi-material-button{
+  display:flex;align-items:center;justify-content:center;width:100%;height:44px;
+  background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:10px;
+  font-weight:500;font-size:14px;padding:0 14px;margin-top:10px;gap:10px;
+}
+:root[data-theme="dark"] .gsi-material-button{background:#131314;color:#e3e3e3;border-color:#8e918f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gsi-material-button{background:#131314;color:#e3e3e3;border-color:#8e918f}}
+.gsi-material-button-icon{width:20px;height:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.gprof{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);margin-top:8px}
+.gprof img{width:36px;height:36px;border-radius:50%;object-fit:cover}
 </style>
 </head>
 <body>
+<div class="safe-top" aria-hidden="true"></div>
 <main>
+<div id="upb" class="upb hide" role="status">
+  <div style="min-width:0">
+    <b id="upt" style="font-size:14px;display:block">Mise à jour disponible</b>
+    <span id="upd" class="mu" style="font-size:12px"></span>
+  </div>
+  <button class="pri" id="upgo">Mettre à jour</button>
+</div>
+
 <section id="p1">
-  <div class="card">
-    <div class="hd"><button class="ib" id="pv" aria-label="Mois précédent">‹</button><div style="display:flex;gap:6px;flex:1;justify-content:center;min-width:0"><select id="sm" aria-label="Mois" style="width:auto;text-transform:capitalize"></select><select id="sy" aria-label="Année" style="width:auto"></select></div><button class="ib" id="nx" aria-label="Mois suivant">›</button></div>
-    <button class="sec" id="td" style="margin:0 0 8px;padding:8px">Aujourd’hui</button>
-    <div class="grid" id="g"></div>
-    <div class="leg"><span><i style="background:var(--w)"></i>Travail</span><span><i style="background:var(--c)"></i>Congé</span><span><i style="background:var(--v)"></i>Vacances</span></div>
-  </div>
-  <div class="card">
-    <div class="seg" id="sg"><button data-m="w" class="on">Semaine</button><button data-m="m">Mois</button><button data-m="y">Année</button></div>
-    <div class="mu" id="pl"></div>
-    
-    <div class="big" id="hh"></div>
-    <div class="row"><span>Paie estimée</span><b id="pay"></b></div>
-    <div class="row"><span>Jours de congé</span><b id="nc"></b></div>
-    <div class="row"><span>Jours de vacances</span><b id="nv"></b></div>
-  </div>
-  <div class="card" id="nc2" style="border:2px solid #f59e0b">
-    <div class="hd"><h2 id="nh" style="font-size:16px"></h2><button class="sec" id="ne" style="width:auto;margin:0;padding:8px 14px">Modifier</button></div>
-    <div class="mu" id="ni" style="margin-bottom:8px;font-size:14px"></div><div class="note nd" id="n1d"></div><div class="note nw" id="n1w"></div><div class="mu" id="n0"></div><div class="ths" id="ph2"></div>
-  </div>
-  <div class="hide">
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="hd">
+          <button class="ib" id="pv" aria-label="Mois précédent">‹</button>
+          <div style="display:flex;gap:6px;flex:1;justify-content:center;min-width:0">
+            <select id="sm" aria-label="Mois" style="width:auto;min-width:0;text-transform:capitalize"></select>
+            <select id="sy" aria-label="Année" style="width:auto;min-width:0"></select>
+          </div>
+          <button class="ib" id="nx" aria-label="Mois suivant">›</button>
+        </div>
+        <button class="sec" id="td" style="margin:0 0 8px;padding:8px">Aujourd’hui</button>
+        <div class="grid" id="g"></div>
+        <div class="leg">
+          <span><i style="background:var(--w)"></i>Travail</span>
+          <span><i style="background:var(--c)"></i>Congé</span>
+          <span><i style="background:var(--v)"></i>Vacances</span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="seg" id="sg">
+          <button data-m="w" class="on">Semaine</button>
+          <button data-m="m">Mois</button>
+          <button data-m="y">Année</button>
+        </div>
+        <div class="mu" id="pl"></div>
+        <div class="big" id="hh"></div>
+        <div class="row"><span>Paie estimée</span><b id="pay"></b></div>
+        <div class="row"><span>Jours de congé</span><b id="nc"></b></div>
+        <div class="row"><span>Jours de vacances</span><b id="nv"></b></div>
+      </div>
+      <div class="card" id="nc2" style="border:2px solid #f59e0b">
+        <div class="hd">
+          <h2 id="nh" style="font-size:16px"></h2>
+          <button class="sec" id="ne" style="width:auto;margin:0;padding:8px 14px">Modifier</button>
+        </div>
+        <div class="mu" id="ni" style="margin-bottom:8px;font-size:14px"></div>
+        <div class="note nd" id="n1d"></div>
+        <div class="note nw" id="n1w"></div>
+        <div class="mu" id="n0"></div>
+        <div class="ths" id="ph2"></div>
+      </div>
+    </div>
   </div>
 </section>
+
 <section id="p3" class="hide">
-  <div class="card">
-    <div class="hd"><button class="ib" id="fp" aria-label="Mois précédent">‹</button><h2 id="fm"></h2><button class="ib" id="fn" aria-label="Mois suivant">›</button></div>
-    <div class="mu">Argent restant</div><div class="big" id="qr"></div>
-    <div class="row"><span>Paie (heures du calendrier)</span><b id="qpay"></b></div>
-    <div class="row"><span>Autres revenus</span><b id="qinc"></b></div>
-    <div class="row"><span>Dépenses</span><b id="qexp"></b></div>
-    <div class="row"><span>Épargne versée</span><b id="qsav"></b></div>
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="hd"><button class="ib" id="fp" aria-label="Mois précédent">‹</button><h2 id="fm"></h2><button class="ib" id="fn" aria-label="Mois suivant">›</button></div>
+        <div class="mu">Argent restant</div><div class="big" id="qr"></div>
+        <div class="row"><span>Paie (heures du calendrier)</span><b id="qpay"></b></div>
+        <div class="row"><span>Autres revenus</span><b id="qinc"></b></div>
+        <div class="row"><span>Dépenses</span><b id="qexp"></b></div>
+        <div class="row"><span>Épargne versée</span><b id="qsav"></b></div>
+      </div>
+      <div class="card"><h2 style="margin:0 0 8px;font-size:16px">Dépenses par catégorie</h2><div id="qdn" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;margin-bottom:10px"></div><div id="qcat"></div></div>
+      <div class="card"><h2 style="margin:0 0 4px;font-size:16px">Revenus vs dépenses (6 mois)</h2><div id="qtr"></div><div class="mu" style="font-size:12px">Vert : revenus · Rouge : dépenses · Sous le mois : solde</div></div>
+    </div>
+    <div>
+      <div class="card"><h2 style="margin:0 0 6px;font-size:16px">Statistiques du mois</h2><div id="qst"></div></div>
+      <div class="card"><div class="hd"><h2 style="font-size:16px;margin:0">Détail</h2><button class="sec" id="qadd" style="width:auto;margin:0;padding:8px 14px">+ Ajouter</button></div><div class="seg" id="qfl"><button data-f="a" class="on">Tout</button><button data-f="d">Dépenses</button><button data-f="r">Revenus</button></div><div id="qlist"></div></div>
+      <div class="card"><div class="hd"><h2 style="font-size:16px;margin:0">Économies</h2><button class="sec" id="gadd" style="width:auto;margin:0;padding:8px 14px">+ Objectif</button></div><div id="qgoals"></div></div>
+    </div>
   </div>
-  <div class="card"><h2 style="margin:0 0 8px;font-size:16px">Dépenses par catégorie</h2><div id="qdn" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;margin-bottom:10px"></div><div id="qcat"></div></div>
-  <div class="card"><h2 style="margin:0 0 4px;font-size:16px">Revenus vs dépenses (6 mois)</h2><div id="qtr"></div><div class="mu" style="font-size:12px">Vert : revenus · Rouge : dépenses · Sous le mois : solde</div></div>
-  <div class="card"><h2 style="margin:0 0 6px;font-size:16px">Statistiques du mois</h2><div id="qst"></div></div>
-  <div class="card"><div class="hd"><h2 style="font-size:16px;margin:0">Détail</h2><button class="sec" id="qadd" style="width:auto;margin:0;padding:8px 14px">+ Ajouter</button></div><div class="seg" id="qfl"><button data-f="a" class="on">Tout</button><button data-f="d">Dépenses</button><button data-f="r">Revenus</button></div><div id="qlist"></div></div>
-  <div class="card"><div class="hd"><h2 style="font-size:16px;margin:0">Économies</h2><button class="sec" id="gadd" style="width:auto;margin:0;padding:8px 14px">+ Objectif</button></div><div id="qgoals"></div></div>
 </section>
+
 <section id="p2" class="hide">
-  <div class="card">
-    <h2 style="margin:0 0 4px;font-size:18px">Paramètres</h2>
-    <label for="rate">Taux horaire</label>
-    <input id="rate" type="number" inputmode="decimal" min="0" step="0.01">
-    <label for="cur">Devise</label>
-    <select id="cur"><option value="CAD">Dollar canadien (CAD)</option><option value="USD">Dollar américain (USD)</option></select>
-    <label for="hd">Heures par défaut d’une journée</label>
-    <input id="hd" type="number" inputmode="decimal" min="0" step="0.25">
-    <p class="mu">Les données sont toujours enregistrées sur l’appareil, même hors ligne.</p>
-  </div>
-  <div class="card">
-    <h2 style="margin:0 0 6px;font-size:18px">Compte Google</h2>
-    <div class="mu" id="gst">Non connecté</div>
-    <button class="pri" id="gb">Se connecter avec Google</button>
-    <button class="sec hide" id="gsy">Synchroniser maintenant</button>
-    <button class="sec hide" id="go">Se déconnecter</button>
-    <p class="mu">Heures, notes, finances et photos sont copiées dans un espace privé de ton Google Drive, visible seulement par cette appli.</p>
+  <div class="cols">
+    <div>
+      <div class="card">
+        <h2 style="margin:0 0 4px;font-size:18px">Paramètres de travail</h2>
+        <label for="rate">Taux horaire</label>
+        <input id="rate" type="number" inputmode="decimal" min="0" step="0.01">
+        <label for="cur">Devise</label>
+        <select id="cur"><option value="CAD">Dollar canadien (CAD)</option><option value="USD">Dollar américain (USD)</option></select>
+        <label for="hd">Heures par défaut d’une journée</label>
+        <input id="hd" type="number" inputmode="decimal" min="0" step="0.25">
+        <label>Format de l’heure (horaires journaliers)</label>
+        <div class="seg" id="tfseg" style="margin-top:4px">
+          <button type="button" data-tf="24h" class="on">24 heures (17:00)</button>
+          <button type="button" data-tf="12h">12 heures (5:00 PM)</button>
+        </div>
+        <p class="mu">Les données sont toujours enregistrées localement sur l’appareil, même hors ligne.</p>
+      </div>
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:18px">Mises à jour GitHub (OTA)</h2>
+        <div class="row"><span>Version installée</span><b id="aver">v1.1.0</b></div>
+        <div class="row"><span>Dernière vérification</span><span id="achk" class="mu">—</span></div>
+        <label for="ghr">Dépôt GitHub (utilisateur/dépôt)</label>
+        <input id="ghr" type="text" placeholder="Gavosta/Journal-travail">
+        <div class="mu" id="upst" style="margin-top:8px"></div>
+        <button class="sec" id="chkup" type="button">Vérifier les mises à jour</button>
+        <p class="mu">Les futures mises à jour sont récupérées directement depuis GitHub sans devoir retélécharger l’application sur téléphone ou tablette.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:18px">Compte Google (Google Drive)</h2>
+        <div id="gprof" class="gprof hide">
+          <img id="gpic" alt="" class="hide">
+          <div style="min-width:0;flex:1">
+            <b id="gnm" style="display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b>
+            <span id="gem" class="mu" style="display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+          </div>
+        </div>
+        <div class="mu" id="gst" style="margin-top:6px">Non connecté</div>
+        <button type="button" class="gsi-material-button" id="gb">
+          <span class="gsi-material-button-icon">
+            <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+            </svg>
+          </span>
+          <span>Se connecter avec Google</span>
+        </button>
+        <button class="sec hide" id="gsy" type="button">Synchroniser avec Google Drive</button>
+        <button class="sec hide" id="go" type="button">Se déconnecter</button>
+        <button class="dng hide" id="gdel" type="button">Effacer la sauvegarde Google Drive</button>
+        <details style="margin-top:10px">
+          <summary class="mu" style="cursor:pointer">Identifiant client Google OAuth (optionnel)</summary>
+          <label for="gcid">ID client Google (.apps.googleusercontent.com)</label>
+          <input id="gcid" type="text" placeholder="Ex. 123456-abc.apps.googleusercontent.com">
+          <button class="sec" id="gcsv" type="button">Enregistrer l’ID client</button>
+        </details>
+        <p class="mu">Vos heures, notes, finances et photos sont stockées directement dans votre espace privé Google Drive (appDataFolder) au lieu d’une base Firebase.</p>
+      </div>
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:18px">Sauvegarde locale (JSON)</h2>
+        <div style="display:flex;gap:8px">
+          <button class="sec" id="expb" type="button" style="margin:0">Exporter</button>
+          <button class="sec" id="impb" type="button" style="margin:0">Importer</button>
+        </div>
+        <input type="file" id="impf" accept="application/json,.json" class="hide">
+        <div id="bkst" class="mu" style="margin-top:6px"></div>
+      </div>
+    </div>
   </div>
 </section>
 </main>
+
 <dialog id="dl">
   <h3 id="dt" style="margin:0 0 6px;text-transform:capitalize"></h3>
   <div class="seg" id="ty"><button data-t="w">Travail</button><button data-t="c">Congé</button><button data-t="v">Vacances</button></div>
-  <div id="hw"><label for="hi">Heures travaillées</label><input id="hi" type="number" inputmode="decimal" min="0" max="24" step="0.25"></div>
+  <div id="hw">
+    <div class="tbox">
+      <div class="hd" style="margin-bottom:4px">
+        <span class="mu" style="font-weight:600">Horaires (<span id="tfbadge">24h</span>)</span>
+        <button type="button" id="tclr" style="background:none;border:0;color:var(--ac);font-size:12px;padding:2px 4px">Effacer l’horaire</button>
+      </div>
+      <label style="margin-top:4px">Heure de début</label>
+      <div class="trow">
+        <select id="sh" aria-label="Heure début"></select>
+        <span>:</span>
+        <select id="sm2" aria-label="Minutes début"></select>
+        <div class="ampm hide" id="sp2"><button type="button" data-p="AM" class="on">AM</button><button type="button" data-p="PM">PM</button></div>
+      </div>
+      <label>Heure de fin</label>
+      <div class="trow">
+        <select id="eh" aria-label="Heure fin"></select>
+        <span>:</span>
+        <select id="em2" aria-label="Minutes fin"></select>
+        <div class="ampm hide" id="ep2"><button type="button" data-p="AM" class="on">AM</button><button type="button" data-p="PM">PM</button></div>
+      </div>
+      <label for="brk">Pause non payée (minutes)</label>
+      <div class="trow">
+        <input id="brk" type="number" inputmode="numeric" min="0" max="480" step="5" value="0" style="width:90px;background:var(--card)">
+        <div class="chips" style="margin:0;flex:1">
+          <button type="button" class="chip" data-brk="0">0</button>
+          <button type="button" class="chip" data-brk="15">15m</button>
+          <button type="button" class="chip" data-brk="30">30m</button>
+          <button type="button" class="chip" data-brk="60">60m</button>
+        </div>
+      </div>
+    </div>
+    <label for="hi">Total des heures travaillées</label>
+    <input id="hi" type="number" inputmode="decimal" min="0" max="24" step="0.25">
+    <div class="chips">
+      <button type="button" class="chip" data-adj="-1">−1 h</button>
+      <button type="button" class="chip" data-adj="-0.25">−15 m</button>
+      <button type="button" class="chip" data-adj="0.25">+15 m</button>
+      <button type="button" class="chip" data-adj="1">+1 h</button>
+    </div>
+  </div>
   <label for="nd">Note du jour</label><textarea id="nd"></textarea>
   <label for="nw">Note de la semaine</label><textarea id="nw"></textarea>
   <label>Photos</label><div class="ths" id="ph"></div>
@@ -140,6 +350,7 @@ textarea{min-height:84px}
   <button class="sec" id="rm">Effacer cette journée</button>
   <button class="sec" id="cl">Fermer</button>
 </dialog>
+
 <dialog id="xd">
   <h3 id="xh" style="margin:0 0 6px">Nouvelle opération</h3>
   <div class="seg" id="xty"><button data-t="d">Dépense</button><button data-t="r">Revenu</button></div>
@@ -149,6 +360,7 @@ textarea{min-height:84px}
   <label for="xn">Détail</label><input id="xn" type="text" maxlength="80">
   <button class="pri" id="xs">Enregistrer</button><button class="sec" id="xr" style="color:#dc2626">Supprimer</button><button class="sec" id="xx">Fermer</button>
 </dialog>
+
 <dialog id="gd">
   <h3 id="gh" style="margin:0 0 6px">Objectif d’épargne</h3>
   <label for="gn">Nom</label><input id="gn" type="text" maxlength="60">
@@ -157,12 +369,32 @@ textarea{min-height:84px}
   <label for="gc">Verser un montant (négatif pour retirer)</label><input id="gc" type="number" inputmode="decimal" step="0.01">
   <button class="pri" id="gs">Enregistrer</button><button class="sec" id="gr" style="color:#dc2626">Supprimer l’objectif</button><button class="sec" id="gx">Fermer</button>
 </dialog>
+
 <dialog id="vw"><img id="vi" alt="Photo" style="width:100%;border-radius:10px"><button class="sec" id="vd" style="color:#dc2626">Supprimer la photo</button><button class="pri" id="vc">Fermer</button></dialog>
+
+<dialog id="cdl">
+  <h3 id="ctit" style="margin:0 0 6px">Confirmation requise</h3>
+  <p id="cmsg" class="mu" style="margin:0 0 12px"></p>
+  <button class="dng" id="cok" type="button">Confirmer</button>
+  <button class="sec" id="cno" type="button">Annuler</button>
+</dialog>
+
 <nav><button id="n1" class="on">Calendrier</button><button id="n3">Finances</button><button id="n2">Paramètres</button></nav>
 <script>
+var APP_VERSION="1.1.0",APP_BUILD=1;
 var KEY="journal-travail-v1";
-var S={rate:25,cur:"CAD",hd:8,days:{},notes:{},tx:[],goals:[],mod:0,dp:[]};
-try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&typeof o==="object"){S.rate=+o.rate||0;S.cur=o.cur==="USD"?"USD":"CAD";S.hd=o.hd!=null?+o.hd:8;S.days=o.days||{};S.notes=o.notes||{};S.tx=o.tx||[];S.goals=o.goals||[];S.mod=+o.mod||0;S.dp=o.dp||[]}}}catch(e){}
+var S={rate:25,cur:"CAD",hd:8,tf:"24h",days:{},notes:{},tx:[],goals:[],mod:0,dp:[]};
+try{
+  var r=localStorage.getItem(KEY);
+  if(r){
+    var o=JSON.parse(r);
+    if(o&&typeof o==="object"){
+      S.rate=+o.rate||0;S.cur=o.cur==="USD"?"USD":"CAD";S.hd=o.hd!=null?+o.hd:8;
+      S.tf=o.tf==="12h"?"12h":"24h";
+      S.days=o.days||{};S.notes=o.notes||{};S.tx=o.tx||[];S.goals=o.goals||[];S.mod=+o.mod||0;S.dp=o.dp||[];
+    }
+  }
+}catch(e){}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(){S.mod=Date.now();persist();sched()}
 var $=function(i){return document.getElementById(i)};
@@ -173,8 +405,122 @@ function pk(k){var a=k.split("-");return new Date(+a[0],+a[1]-1,+a[2])}
 function money(v){try{return new Intl.NumberFormat("fr-CA",{style:"currency",currency:S.cur,currencyDisplay:"code"}).format(v)}catch(e){return v.toFixed(2)+" "+S.cur}}
 function cm(v){var r=Math.round(v*100)/100;return (r%1?r.toFixed(2):r.toFixed(0)).replace(".",",")+"$"}
 function hr(v){return (Math.round(v*100)/100).toString().replace(".",",")+" h"}
-function syncSel(y,m){var sm=$("sm"),sy=$("sy");if(!sm.options.length){for(var i=0;i<12;i++){var o=document.createElement("option");o.value=i;o.textContent=new Date(2000,i,1).toLocaleDateString("fr-CA",{month:"long"});sm.appendChild(o)}}var lo=today.getFullYear()-5,hi=today.getFullYear()+1;for(var k in S.days){var yy=+k.slice(0,4);if(yy<lo)lo=yy}if(y<lo)lo=y;if(y>hi)hi=y;sy.textContent="";for(var a=hi;a>=lo;a--){var p=document.createElement("option");p.value=a;p.textContent=a;sy.appendChild(p)}sm.value=m;sy.value=y}
-function go(y,m){var t=new Date(y,m,1),yy=t.getFullYear(),mm=t.getMonth(),n=new Date(yy,mm+1,0).getDate(),d=Math.min(pk(sel).getDate(),n);cur=t;sel=(yy===today.getFullYear()&&mm===today.getMonth())?fk(today):fk(new Date(yy,mm,d));render()}
+
+/* Format 12h / 24h */
+function fmtTime(hhmm){
+  if(!hhmm||!/^\d{2}:\d{2}$/.test(hhmm))return "";
+  var pts=hhmm.split(":"),h=+pts[0],m=pts[1];
+  if(S.tf==="24h")return p2(h)+":"+m;
+  var ap=h>=12?"PM":"AM",h12=h%12;if(h12===0)h12=12;
+  return h12+":"+m+" "+ap;
+}
+function fmtClockDate(d){
+  try{return d.toLocaleTimeString("fr-CA",{hour:"2-digit",minute:"2-digit",hour12:S.tf==="12h"})}
+  catch(e){return p2(d.getHours())+":"+p2(d.getMinutes())}
+}
+function fillTimeOpts(){
+  var is12=S.tf==="12h";
+  $("tfbadge").textContent=is12?"12h AM/PM":"24h";
+  $("sp2").classList.toggle("hide",!is12);
+  $("ep2").classList.toggle("hide",!is12);
+  [$("sh"),$("eh")].forEach(function(selEl){
+    selEl.textContent="";
+    var o0=document.createElement("option");o0.value="";o0.textContent="--";selEl.appendChild(o0);
+    if(is12){
+      for(var h=1;h<=12;h++){var o=document.createElement("option");o.value=String(h);o.textContent=String(h);selEl.appendChild(o)}
+    }else{
+      for(var h=0;h<24;h++){var o=document.createElement("option");o.value=p2(h);o.textContent=p2(h)+" h";selEl.appendChild(o)}
+    }
+  });
+  [$("sm2"),$("em2")].forEach(function(selEl){
+    selEl.textContent="";
+    for(var m=0;m<60;m+=5){var o=document.createElement("option");o.value=p2(m);o.textContent=p2(m);selEl.appendChild(o)}
+    for(var m=1;m<60;m++){if(m%5!==0){var o=document.createElement("option");o.value=p2(m);o.textContent=p2(m);selEl.appendChild(o)}}
+  });
+}
+function setAmPm(box,val){
+  [].forEach.call(box.children,function(b){b.classList.toggle("on",b.dataset.p===val)});
+}
+function getAmPm(box){
+  var b=box.querySelector(".on");return b?b.dataset.p:"AM";
+}
+function setTimeCtrl(hSel,mSel,pBox,hhmm){
+  if(!hhmm||!/^\d{2}:\d{2}$/.test(hhmm)){hSel.value="";mSel.value="00";setAmPm(pBox,"AM");return}
+  var pts=hhmm.split(":"),h=+pts[0],m=pts[1];
+  if(S.tf==="12h"){
+    var ap=h>=12?"PM":"AM",h12=h%12;if(h12===0)h12=12;
+    hSel.value=String(h12);mSel.value=m;setAmPm(pBox,ap);
+  }else{
+    hSel.value=p2(h);mSel.value=m;
+  }
+}
+function readTimeCtrl(hSel,mSel,pBox){
+  var hv=hSel.value;if(!hv)return "";
+  var h=parseInt(hv,10),m=mSel.value||"00";
+  if(S.tf==="12h"){
+    var ap=getAmPm(pBox);
+    if(ap==="AM"){if(h===12)h=0}else{if(h<12)h+=12}
+  }
+  return p2(h)+":"+m;
+}
+function calcShiftHours(){
+  var s=readTimeCtrl($("sh"),$("sm2"),$("sp2")),e=readTimeCtrl($("eh"),$("em2"),$("ep2"));
+  if(!s||!e)return;
+  var sp=s.split(":"),ep=e.split(":");
+  var sm=(+sp[0])*60+(+sp[1]),em=(+ep[0])*60+(+ep[1]);
+  var diff=em-sm;if(diff<=0)diff+=1440;
+  var brk=Math.max(0,parseInt($("brk").value,10)||0);
+  var net=Math.max(0,diff-brk);
+  $("hi").value=Math.round((net/60)*100)/100;
+}
+[$("sh"),$("sm2"),$("eh"),$("em2")].forEach(function(el){el.addEventListener("change",calcShiftHours)});
+[$("sp2"),$("ep2")].forEach(function(box){
+  box.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    setAmPm(box,b.dataset.p);calcShiftHours();
+  });
+});
+$("brk").addEventListener("input",calcShiftHours);
+document.querySelectorAll("[data-brk]").forEach(function(b){
+  b.addEventListener("click",function(){$("brk").value=b.dataset.brk;calcShiftHours()});
+});
+document.querySelectorAll("[data-adj]").forEach(function(b){
+  b.addEventListener("click",function(){
+    var v=(parseFloat($("hi").value)||0)+parseFloat(b.dataset.adj);
+    $("hi").value=Math.max(0,Math.min(24,Math.round(v*100)/100));
+  });
+});
+$("tclr").onclick=function(){
+  setTimeCtrl($("sh"),$("sm2"),$("sp2"),"");
+  setTimeCtrl($("eh"),$("em2"),$("ep2"),"");
+  $("brk").value="0";
+};
+
+function tfUI(){
+  [].forEach.call($("tfseg").children,function(b){b.classList.toggle("on",b.dataset.tf===S.tf)});
+}
+$("tfseg").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  S.tf=b.dataset.tf;tfUI();save();render();
+});
+tfUI();
+
+function syncSel(y,m){
+  var sm=$("sm"),sy=$("sy");
+  if(!sm.options.length){
+    for(var i=0;i<12;i++){var o=document.createElement("option");o.value=i;o.textContent=new Date(2000,i,1).toLocaleDateString("fr-CA",{month:"long"});sm.appendChild(o)}
+  }
+  var lo=today.getFullYear()-5,hi=today.getFullYear()+1;
+  for(var k in S.days){var yy=+k.slice(0,4);if(yy<lo)lo=yy}
+  if(y<lo)lo=y;if(y>hi)hi=y;
+  sy.textContent="";
+  for(var a=hi;a>=lo;a--){var p=document.createElement("option");p.value=a;p.textContent=a;sy.appendChild(p)}
+  sm.value=m;sy.value=y;
+}
+function go(y,m){
+  var t=new Date(y,m,1),yy=t.getFullYear(),mm=t.getMonth(),n=new Date(yy,mm+1,0).getDate(),d=Math.min(pk(sel).getDate(),n);
+  cur=t;sel=(yy===today.getFullYear()&&mm===today.getMonth())?fk(today):fk(new Date(yy,mm,d));render();
+}
 function render(){
   var y=cur.getFullYear(),m=cur.getMonth();
   syncSel(y,m);
@@ -187,27 +533,60 @@ function render(){
     b.className="d"+(x?" "+x.t:"")+(k===fk(today)?" t":"")+(k===sel?" s":"");
     b.dataset.k=k;if(S.notes[k])b.classList.add("n");if(PD[k])b.classList.add("p");
     var s=document.createElement("span");s.textContent=d;b.appendChild(s);
-    if(x){var sm=document.createElement("small");sm.textContent=x.t==="w"?hr(x.h).replace(" h","h"):x.t==="c"?"Congé":"Vac.";b.appendChild(sm);if(x.t==="w"){var sp=document.createElement("small");sp.textContent=cm((+x.h||0)*S.rate);sp.style.fontWeight="600";sp.style.color="var(--tx)";b.appendChild(sp)}}
-    g.appendChild(b)
+    if(x){
+      var sm=document.createElement("small");
+      sm.textContent=x.t==="w"?hr(x.h).replace(" h","h"):x.t==="c"?"Congé":"Vac.";
+      b.appendChild(sm);
+      if(x.t==="w"){
+        var sp=document.createElement("small");
+        sp.textContent=cm((+x.h||0)*S.rate);
+        sp.style.fontWeight="600";sp.style.color="var(--tx)";
+        b.appendChild(sp);
+      }
+    }
+    g.appendChild(b);
   }
-  stats()
+  stats();
 }
-function sum(a,b){var h=0,c=0,v=0;for(var k in S.days){var d=pk(k);if(d>=a&&d<=b){var x=S.days[k];if(x.t==="w")h+=+x.h||0;else if(x.t==="c")c++;else v++}}return{h:h,c:c,v:v}}
+function sum(a,b){
+  var h=0,c=0,v=0;
+  for(var k in S.days){
+    var d=pk(k);
+    if(d>=a&&d<=b){var x=S.days[k];if(x.t==="w")h+=+x.h||0;else if(x.t==="c")c++;else v++}
+  }
+  return{h:h,c:c,v:v};
+}
 function stats(){
   var s=pk(sel),a,b,l;
-  if(mode==="w"){var o=(s.getDay()+6)%7;a=new Date(s.getFullYear(),s.getMonth(),s.getDate()-o);b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+6);
-    l="Semaine du "+a.toLocaleDateString("fr-CA",{day:"numeric",month:"short"})+" au "+b.toLocaleDateString("fr-CA",{day:"numeric",month:"short"})}
-  else if(mode==="m"){a=new Date(s.getFullYear(),s.getMonth(),1);b=new Date(s.getFullYear(),s.getMonth()+1,0);l=a.toLocaleDateString("fr-CA",{month:"long",year:"numeric"})}
-  else{a=new Date(s.getFullYear(),0,1);b=new Date(s.getFullYear(),11,31);l="Année "+s.getFullYear()}
+  if(mode==="w"){
+    var o=(s.getDay()+6)%7;
+    a=new Date(s.getFullYear(),s.getMonth(),s.getDate()-o);
+    b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+6);
+    l="Semaine du "+a.toLocaleDateString("fr-CA",{day:"numeric",month:"short"})+" au "+b.toLocaleDateString("fr-CA",{day:"numeric",month:"short"});
+  }else if(mode==="m"){
+    a=new Date(s.getFullYear(),s.getMonth(),1);b=new Date(s.getFullYear(),s.getMonth()+1,0);
+    l=a.toLocaleDateString("fr-CA",{month:"long",year:"numeric"});
+  }else{
+    a=new Date(s.getFullYear(),0,1);b=new Date(s.getFullYear(),11,31);l="Année "+s.getFullYear();
+  }
   var t=sum(a,b);
-  $("pl").textContent=l;renderNotes();$("hh").textContent=hr(t.h);$("pay").textContent=money(t.h*S.rate);$("nc").textContent=t.c;$("nv").textContent=t.v
+  $("pl").textContent=l;renderNotes();$("hh").textContent=hr(t.h);$("pay").textContent=money(t.h*S.rate);$("nc").textContent=t.c;$("nv").textContent=t.v;
 }
-$("g").addEventListener("click",function(e){var b=e.target.closest(".d");if(!b||!b.dataset.k)return;sel=b.dataset.k;render();var c=$("nc2");if(c&&c.scrollIntoView)c.scrollIntoView({behavior:"smooth",block:"nearest"})});
+$("g").addEventListener("click",function(e){
+  var b=e.target.closest(".d");if(!b||!b.dataset.k)return;
+  sel=b.dataset.k;render();
+  var c=$("nc2");if(c&&c.scrollIntoView)c.scrollIntoView({behavior:"smooth",block:"nearest"});
+});
 function openD(){
   var x=S.days[sel];edT=x?x.t:"w";
   $("dt").textContent=pk(sel).toLocaleDateString("fr-CA",{weekday:"long",day:"numeric",month:"long"});
-  $("hi").value=x&&x.t==="w"?x.h:S.hd;$("nd").value=S.notes[sel]||"";$("nw").value=S.notes[wk(sel)]||"";
-  tyUI();$("dl").showModal();render();drawPh($("ph"))
+  fillTimeOpts();
+  setTimeCtrl($("sh"),$("sm2"),$("sp2"),x&&x.t==="w"&&x.s?x.s:"");
+  setTimeCtrl($("eh"),$("em2"),$("ep2"),x&&x.t==="w"&&x.e?x.e:"");
+  $("brk").value=x&&x.t==="w"&&x.p!=null?x.p:0;
+  $("hi").value=x&&x.t==="w"?x.h:S.hd;
+  $("nd").value=S.notes[sel]||"";$("nw").value=S.notes[wk(sel)]||"";
+  tyUI();$("dl").showModal();render();drawPh($("ph"));
 }
 var PD={},mem=[],dbp=null,vp=null,armed=false;
 function idb(){return dbp||(dbp=new Promise(function(res){try{var q=indexedDB.open("jt-photos",1);q.onupgradeneeded=function(){q.result.createObjectStore("p",{keyPath:"id"}).createIndex("d","d")};q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}}catch(e){res(null)}}))}
@@ -219,7 +598,25 @@ function loadPD(){return tx("readonly",function(s,res){var o={},c=s.index("d").o
 function shrink(f){return new Promise(function(res){var u=URL.createObjectURL(f),i=new Image();i.onload=function(){var k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.78))};i.onerror=function(){URL.revokeObjectURL(u);res(null)};i.src=u})}
 function drawPh(el){var d=sel;pGet(d).then(function(a){if(d!==sel)return;el.textContent="";a.forEach(function(p){var i=document.createElement("img");i.src=p.u;i.alt="Photo";i.onclick=function(){vp=p;armed=false;$("vd").textContent="Supprimer la photo";$("vi").src=p.u;$("vw").showModal()};el.appendChild(i)})})}
 function fill(e,t,v){e.textContent="";e.classList.toggle("hide",!v);if(!v)return;var h=document.createElement("b");h.textContent=t;e.appendChild(h);e.appendChild(document.createTextNode(v))}
-function renderNotes(){var a=S.notes[sel],b=S.notes[wk(sel)];$("nh").textContent="Notes et photos — "+pk(sel).toLocaleDateString("fr-CA",{weekday:"long",day:"numeric",month:"long"});var x=S.days[sel];$("ni").textContent=x?(x.t==="w"?"Travail : "+hr(+x.h||0)+" — paie "+money((+x.h||0)*S.rate):x.t==="c"?"Congé":"Vacances"):"Journée non remplie";fill($("n1d"),"Note du jour",a);fill($("n1w"),"Note de la semaine",b);$("n0").textContent=a||b?"":"Aucune note pour ce jour ni cette semaine. Touche Modifier pour en ajouter.";drawPh($("ph2"))}
+function renderNotes(){
+  var a=S.notes[sel],b=S.notes[wk(sel)];
+  $("nh").textContent="Notes et photos — "+pk(sel).toLocaleDateString("fr-CA",{weekday:"long",day:"numeric",month:"long"});
+  var x=S.days[sel],info="Journée non remplie";
+  if(x){
+    if(x.t==="w"){
+      var span="";
+      if(x.s&&x.e){
+        span=" ("+fmtTime(x.s)+" – "+fmtTime(x.e)+(x.p>0?", pause "+x.p+"m":"")+")";
+      }
+      info="Travail : "+hr(+x.h||0)+span+" — paie "+money((+x.h||0)*S.rate);
+    }else if(x.t==="c")info="Congé";
+    else info="Vacances";
+  }
+  $("ni").textContent=info;
+  fill($("n1d"),"Note du jour",a);fill($("n1w"),"Note de la semaine",b);
+  $("n0").textContent=a||b?"":"Aucune note pour ce jour ni cette semaine. Touche Modifier pour en ajouter.";
+  drawPh($("ph2"));
+}
 function addF(e){var fs=[].slice.call(e.target.files),d=sel;e.target.value="";fs.reduce(function(pr,f){return pr.then(function(){return shrink(f)}).then(function(u){if(u)return pAdd({id:Date.now()+"-"+Math.random(),d:d,u:u})})},Promise.resolve()).then(function(){loadPD();drawPh($("ph"));sched()})}
 $("cam").onclick=function(){$("f1").click()};$("gal").onclick=function(){$("f2").click()};
 $("f1").onchange=addF;$("f2").onchange=addF;
@@ -231,7 +628,19 @@ function setN(k,v){v=v.trim();if(v)S.notes[k]=v;else delete S.notes[k]}
 function noteSave(){setN(sel,$("nd").value);setN(wk(sel),$("nw").value)}
 function tyUI(){[].forEach.call($("ty").children,function(b){b.classList.toggle("on",b.dataset.t===edT)});$("hw").classList.toggle("hide",edT!=="w")}
 $("ty").addEventListener("click",function(e){var b=e.target.closest("button");if(b){edT=b.dataset.t;tyUI()}});
-$("sv").onclick=function(){noteSave();var h=Math.max(0,Math.min(24,parseFloat($("hi").value)||0));S.days[sel]=edT==="w"?{t:"w",h:h}:{t:edT};save();$("dl").close();render()};
+$("sv").onclick=function(){
+  noteSave();
+  var h=Math.max(0,Math.min(24,parseFloat($("hi").value)||0));
+  if(edT==="w"){
+    var entry={t:"w",h:Math.round(h*100)/100};
+    var st=readTimeCtrl($("sh"),$("sm2"),$("sp2")),et=readTimeCtrl($("eh"),$("em2"),$("ep2")),brk=Math.max(0,parseInt($("brk").value,10)||0);
+    if(st&&et){entry.s=st;entry.e=et;if(brk>0)entry.p=brk}
+    S.days[sel]=entry;
+  }else{
+    S.days[sel]={t:edT};
+  }
+  save();$("dl").close();render();
+};
 $("rm").onclick=function(){noteSave();delete S.days[sel];save();$("dl").close();render()};
 $("cl").onclick=function(){$("dl").close()};
 $("td").onclick=function(){today=new Date();cur=new Date(today.getFullYear(),today.getMonth(),1);sel=fk(today);render()};
@@ -245,6 +654,8 @@ $("rate").value=S.rate;$("cur").value=S.cur;$("hd").value=S.hd;
 $("rate").oninput=function(){S.rate=Math.max(0,parseFloat(this.value)||0);save()};
 $("cur").onchange=function(){S.cur=this.value;save()};
 $("hd").oninput=function(){S.hd=Math.max(0,parseFloat(this.value)||0);save()};
+
+/* Finances */
 var CATS=["Logement","Alimentation","Transport","Factures","Santé","Loisirs","Autre"],fcur=new Date(today.getFullYear(),today.getMonth(),1),xid=null,xt="d",gid=null,arm2=false;
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -252,22 +663,23 @@ function bar(p,c){var b=el("div","bar"),i=el("i");if(c)i.style.background=c;i.st
 function inM(d){return d.slice(0,7)===fcur.getFullYear()+"-"+p2(fcur.getMonth()+1)}
 function gSum(g){return g.c.reduce(function(a,c){return a+c.a},0)}
 function renderF(){
-var y=fcur.getFullYear(),m=fcur.getMonth(),pay=sum(new Date(y,m,1),new Date(y,m+1,0)).h*S.rate,inc=0,exp=0,sav=0,cat={},ls=[];
-$("fm").textContent=fcur.toLocaleDateString("fr-CA",{month:"long",year:"numeric"});
-S.tx.forEach(function(t){if(!inM(t.d))return;ls.push(t);if(t.t==="r")inc+=t.a;else{exp+=t.a;cat[t.c]=(cat[t.c]||0)+t.a}});
-S.goals.forEach(function(g){g.c.forEach(function(c){if(inM(c.d))sav+=c.a})});
-var rest=pay+inc-exp-sav;
-$("qr").textContent=money(rest);$("qr").style.color=rest<0?"#dc2626":"";
-$("qpay").textContent=money(pay);$("qinc").textContent=money(inc);$("qexp").textContent=money(exp);$("qsav").textContent=money(sav);
-var cb=$("qcat");cb.textContent="";var ks=Object.keys(cat).sort(function(a,b){return cat[b]-cat[a]});
-if(!ks.length)cb.appendChild(el("div","mu","Aucune dépense ce mois-ci."));
-ks.forEach(function(k){var r=el("div","row"),w=el("div");r.style.border="0";r.appendChild(el("span",0,k));r.appendChild(el("b",0,money(cat[k])+" ("+Math.round(cat[k]/exp*100)+" %)"));w.style.marginBottom="6px";w.appendChild(r);w.appendChild(bar(cat[k]/exp*100,cc(k)));cb.appendChild(w)});
-var lb=$("qlist");lb.textContent="";
-if(!ls.length)lb.appendChild(el("div","mu","Aucune opération. Touche + Ajouter."));
-ls.filter(function(t){return fl==="a"||t.t===fl}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0}).forEach(function(t){var b=el("button","tr"),l=el("span");l.appendChild(el("b",0,t.n||t.c));l.appendChild(el("div","mu",pk(t.d).toLocaleDateString("fr-CA",{day:"numeric",month:"short"})+" · "+t.c));b.appendChild(l);var a=el("b",0,(t.t==="r"?"+":"−")+money(t.a));if(t.t==="r")a.style.color="#16a34a";b.appendChild(a);b.onclick=function(){openX(t)};lb.appendChild(b)});
-var gb=$("qgoals");gb.textContent="";
-if(!S.goals.length)gb.appendChild(el("div","mu","Aucun objectif. Touche + Objectif."));
-S.goals.forEach(function(g){var s=gSum(g),b=el("button","tr"),l=el("span"),t1=el("div","row");l.style.flex="1";t1.style.border="0";t1.style.padding="0 0 4px";t1.appendChild(el("b",0,g.n));t1.appendChild(el("span",0,money(s)+" / "+money(g.t)));l.appendChild(t1);l.appendChild(bar(g.t>0?s/g.t*100:0));b.appendChild(l);b.onclick=function(){openG(g)};gb.appendChild(b)});drawF(cat,exp,pay,inc,sav)
+  var y=fcur.getFullYear(),m=fcur.getMonth(),pay=sum(new Date(y,m,1),new Date(y,m+1,0)).h*S.rate,inc=0,exp=0,sav=0,cat={},ls=[];
+  $("fm").textContent=fcur.toLocaleDateString("fr-CA",{month:"long",year:"numeric"});
+  S.tx.forEach(function(t){if(!inM(t.d))return;ls.push(t);if(t.t==="r")inc+=t.a;else{exp+=t.a;cat[t.c]=(cat[t.c]||0)+t.a}});
+  S.goals.forEach(function(g){g.c.forEach(function(c){if(inM(c.d))sav+=c.a})});
+  var rest=pay+inc-exp-sav;
+  $("qr").textContent=money(rest);$("qr").style.color=rest<0?"#dc2626":"";
+  $("qpay").textContent=money(pay);$("qinc").textContent=money(inc);$("qexp").textContent=money(exp);$("qsav").textContent=money(sav);
+  var cb=$("qcat");cb.textContent="";var ks=Object.keys(cat).sort(function(a,b){return cat[b]-cat[a]});
+  if(!ks.length)cb.appendChild(el("div","mu","Aucune dépense ce mois-ci."));
+  ks.forEach(function(k){var r=el("div","row"),w=el("div");r.style.border="0";r.appendChild(el("span",0,k));r.appendChild(el("b",0,money(cat[k])+" ("+Math.round(cat[k]/exp*100)+" %)"));w.style.marginBottom="6px";w.appendChild(r);w.appendChild(bar(cat[k]/exp*100,cc(k)));cb.appendChild(w)});
+  var lb=$("qlist");lb.textContent="";
+  if(!ls.length)lb.appendChild(el("div","mu","Aucune opération. Touche + Ajouter."));
+  ls.filter(function(t){return fl==="a"||t.t===fl}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0}).forEach(function(t){var b=el("button","tr"),l=el("span");l.appendChild(el("b",0,t.n||t.c));l.appendChild(el("div","mu",pk(t.d).toLocaleDateString("fr-CA",{day:"numeric",month:"short"})+" · "+t.c));b.appendChild(l);var a=el("b",0,(t.t==="r"?"+":"−")+money(t.a));if(t.t==="r")a.style.color="#16a34a";b.appendChild(a);b.onclick=function(){openX(t)};lb.appendChild(b)});
+  var gb=$("qgoals");gb.textContent="";
+  if(!S.goals.length)gb.appendChild(el("div","mu","Aucun objectif. Touche + Objectif."));
+  S.goals.forEach(function(g){var s=gSum(g),b=el("button","tr"),l=el("span"),t1=el("div","row");l.style.flex="1";t1.style.border="0";t1.style.padding="0 0 4px";t1.appendChild(el("b",0,g.n));t1.appendChild(el("span",0,money(s)+" / "+money(g.t)));l.appendChild(t1);l.appendChild(bar(g.t>0?s/g.t*100:0));b.appendChild(l);b.onclick=function(){openG(g)};gb.appendChild(b)});
+  drawF(cat,exp,pay,inc,sav);
 }
 var fl="a",COL=["#2563eb","#16a34a","#f59e0b","#dc2626","#8b5cf6","#0ea5e9","#6b7480"];
 function cc(k){var i=CATS.indexOf(k);return COL[i<0?6:i]}
@@ -275,80 +687,377 @@ function svg(t,a){var e=document.createElementNS("http://www.w3.org/2000/svg",t)
 function stx(x,y,s,w,t,o){var e=svg("text",{x:x,y:y,"text-anchor":"middle","font-size":s,"font-weight":w,fill:"currentColor",opacity:o});e.textContent=t;return e}
 $("qfl").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;fl=b.dataset.f;[].forEach.call($("qfl").children,function(x){x.classList.toggle("on",x===b)});renderF()});
 function drawF(cat,exp,pay,inc,sav){
-var dn=$("qdn"),ks=Object.keys(cat).sort(function(a,b){return cat[b]-cat[a]});dn.textContent="";
-if(exp>0){var s=svg("svg",{viewBox:"0 0 120 120",width:150,height:150,role:"img","aria-label":"Répartition des dépenses"}),R=46,C=2*Math.PI*R,off=0;
-ks.forEach(function(k){var L=cat[k]/exp*C;s.appendChild(svg("circle",{cx:60,cy:60,r:R,fill:"none",stroke:cc(k),"stroke-width":18,"stroke-dasharray":L+" "+(C-L),"stroke-dashoffset":-off,transform:"rotate(-90 60 60)"}));off+=L});
-s.appendChild(stx(60,58,8,400,"Dépenses",.7));s.appendChild(stx(60,71,11,700,cm(exp),1));dn.appendChild(s);
-var lg=el("div");ks.forEach(function(k){var r=el("div"),d=el("i");r.style.cssText="display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0";d.style.cssText="width:10px;height:10px;border-radius:3px;background:"+cc(k);r.appendChild(d);r.appendChild(el("span",0,k+" "+Math.round(cat[k]/exp*100)+" %"));lg.appendChild(r)});dn.appendChild(lg)}
-var mo=[];for(var i=5;i>=0;i--){var d=new Date(fcur.getFullYear(),fcur.getMonth()-i,1),p=d.getFullYear()+"-"+p2(d.getMonth()+1),r=sum(d,new Date(d.getFullYear(),d.getMonth()+1,0)).h*S.rate,e=0;S.tx.forEach(function(t){if(t.d.slice(0,7)===p){if(t.t==="r")r+=t.a;else e+=t.a}});mo.push({l:d.toLocaleDateString("fr-CA",{month:"short"}),r:r,e:e})}
-var mx=Math.max.apply(null,mo.map(function(x){return Math.max(x.r,x.e)}).concat([1])),tr=$("qtr"),g=svg("svg",{viewBox:"0 0 300 150",width:"100%",role:"img","aria-label":"Revenus et dépenses sur 6 mois"});
-g.appendChild(svg("line",{x1:0,x2:300,y1:115,y2:115,stroke:"currentColor",opacity:.25}));
-mo.forEach(function(x,j){var h1=x.r/mx*95,h2=x.e/mx*95;g.appendChild(svg("rect",{x:j*50+7,y:115-h1,width:17,height:h1,rx:3,fill:"#16a34a"}));g.appendChild(svg("rect",{x:j*50+26,y:115-h2,width:17,height:h2,rx:3,fill:"#dc2626"}));g.appendChild(stx(j*50+25,128,10,j===5?700:400,x.l,1));g.appendChild(stx(j*50+25,141,8,400,cm(x.r-x.e),.75))});
-tr.textContent="";tr.appendChild(g);
-var st=$("qst"),n=new Date(),dm=new Date(fcur.getFullYear(),fcur.getMonth()+1,0).getDate(),dd=(fcur.getFullYear()===n.getFullYear()&&fcur.getMonth()===n.getMonth())?n.getDate():dm,tot=pay+inc,cnt=S.tx.filter(function(t){return inM(t.d)}).length;st.textContent="";
-[["Revenus totaux",money(tot)],["Dépense moyenne par jour",money(exp/dd)],["Plus grosse catégorie",ks.length?ks[0]+" ("+money(cat[ks[0]])+")":"—"],["Taux d’épargne",tot>0?Math.round(sav/tot*100)+" %":"—"],["Dépenses / revenus",tot>0?Math.round(exp/tot*100)+" %":"—"],["Opérations ce mois-ci",cnt]].forEach(function(q){var w=el("div","row");w.appendChild(el("span",0,q[0]));w.appendChild(el("b",0,q[1]));st.appendChild(w)})
+  var dn=$("qdn"),ks=Object.keys(cat).sort(function(a,b){return cat[b]-cat[a]});dn.textContent="";
+  if(exp>0){
+    var s=svg("svg",{viewBox:"0 0 120 120",width:150,height:150,role:"img","aria-label":"Répartition des dépenses"}),R=46,C=2*Math.PI*R,off=0;
+    ks.forEach(function(k){var L=cat[k]/exp*C;s.appendChild(svg("circle",{cx:60,cy:60,r:R,fill:"none",stroke:cc(k),"stroke-width":18,"stroke-dasharray":L+" "+(C-L),"stroke-dashoffset":-off,transform:"rotate(-90 60 60)"}));off+=L});
+    s.appendChild(stx(60,58,8,400,"Dépenses",.7));s.appendChild(stx(60,71,11,700,cm(exp),1));dn.appendChild(s);
+    var lg=el("div");ks.forEach(function(k){var r=el("div"),d=el("i");r.style.cssText="display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0";d.style.cssText="width:10px;height:10px;border-radius:3px;background:"+cc(k);r.appendChild(d);r.appendChild(el("span",0,k+" "+Math.round(cat[k]/exp*100)+" %"));lg.appendChild(r)});dn.appendChild(lg);
+  }
+  var mo=[];
+  for(var i=5;i>=0;i--){
+    var d=new Date(fcur.getFullYear(),fcur.getMonth()-i,1),p=d.getFullYear()+"-"+p2(d.getMonth()+1),r=sum(d,new Date(d.getFullYear(),d.getMonth()+1,0)).h*S.rate,e=0;
+    S.tx.forEach(function(t){if(t.d.slice(0,7)===p){if(t.t==="r")r+=t.a;else e+=t.a}});
+    mo.push({l:d.toLocaleDateString("fr-CA",{month:"short"}),r:r,e:e});
+  }
+  var mx=Math.max.apply(null,mo.map(function(x){return Math.max(x.r,x.e)}).concat([1])),tr=$("qtr"),g=svg("svg",{viewBox:"0 0 300 150",width:"100%",role:"img","aria-label":"Revenus et dépenses sur 6 mois"});
+  g.appendChild(svg("line",{x1:0,x2:300,y1:115,y2:115,stroke:"currentColor",opacity:.25}));
+  mo.forEach(function(x,j){
+    var h1=x.r/mx*95,h2=x.e/mx*95;
+    g.appendChild(svg("rect",{x:j*50+7,y:115-h1,width:17,height:h1,rx:3,fill:"#16a34a"}));
+    g.appendChild(svg("rect",{x:j*50+26,y:115-h2,width:17,height:h2,rx:3,fill:"#dc2626"}));
+    g.appendChild(stx(j*50+25,128,10,j===5?700:400,x.l,1));
+    g.appendChild(stx(j*50+25,141,8,400,cm(x.r-x.e),.75));
+  });
+  tr.textContent="";tr.appendChild(g);
+  var st=$("qst"),n=new Date(),dm=new Date(fcur.getFullYear(),fcur.getMonth()+1,0).getDate(),dd=(fcur.getFullYear()===n.getFullYear()&&fcur.getMonth()===n.getMonth())?n.getDate():dm,tot=pay+inc,cnt=S.tx.filter(function(t){return inM(t.d)}).length;
+  st.textContent="";
+  [["Revenus totaux",money(tot)],["Dépense moyenne par jour",money(exp/dd)],["Plus grosse catégorie",ks.length?ks[0]+" ("+money(cat[ks[0]])+")":"—"],["Taux d’épargne",tot>0?Math.round(sav/tot*100)+" %":"—"],["Dépenses / revenus",tot>0?Math.round(exp/tot*100)+" %":"—"],["Opérations ce mois-ci",cnt]].forEach(function(q){
+    var w=el("div","row");w.appendChild(el("span",0,q[0]));w.appendChild(el("b",0,q[1]));st.appendChild(w);
+  });
 }
 function xUI(){[].forEach.call($("xty").children,function(b){b.classList.toggle("on",b.dataset.t===xt)});$("xcw").classList.toggle("hide",xt==="r")}
-function openX(t){xid=t?t.id:null;xt=t?t.t:"d";arm2=false;if(!$("xc").options.length)CATS.forEach(function(c){var o=el("option",0,c);o.value=c;$("xc").appendChild(o)});
-$("xh").textContent=t?"Modifier":"Nouvelle opération";$("xa").value=t?t.a:"";$("xc").value=t&&t.t==="d"?t.c:"Alimentation";
-var n=new Date(),def=fcur.getFullYear()===n.getFullYear()&&fcur.getMonth()===n.getMonth()?fk(n):fk(fcur);
-$("xdt").value=t?t.d:def;$("xn").value=t?t.n:"";$("xr").classList.toggle("hide",!t);$("xr").textContent="Supprimer";xUI();$("xd").showModal()}
+function openX(t){
+  xid=t?t.id:null;xt=t?t.t:"d";arm2=false;
+  if(!$("xc").options.length)CATS.forEach(function(c){var o=el("option",0,c);o.value=c;$("xc").appendChild(o)});
+  $("xh").textContent=t?"Modifier":"Nouvelle opération";$("xa").value=t?t.a:"";$("xc").value=t&&t.t==="d"?t.c:"Alimentation";
+  var n=new Date(),def=fcur.getFullYear()===n.getFullYear()&&fcur.getMonth()===n.getMonth()?fk(n):fk(fcur);
+  $("xdt").value=t?t.d:def;$("xn").value=t?t.n:"";$("xr").classList.toggle("hide",!t);$("xr").textContent="Supprimer";xUI();$("xd").showModal();
+}
 $("xty").addEventListener("click",function(e){var b=e.target.closest("button");if(b){xt=b.dataset.t;xUI()}});
-$("xs").onclick=function(){var a=parseFloat($("xa").value),d=$("xdt").value;if(!(a>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)){$("xa").focus();return}
-var o={id:xid||uid(),d:d,t:xt,a:Math.round(a*100)/100,c:xt==="r"?"Revenu":$("xc").value,n:$("xn").value.trim()},i=S.tx.findIndex(function(t){return t.id===xid});
-if(xid&&i>=0)S.tx[i]=o;else S.tx.push(o);save();fcur=new Date(+d.slice(0,4),+d.slice(5,7)-1,1);$("xd").close();renderF()};
+$("xs").onclick=function(){
+  var a=parseFloat($("xa").value),d=$("xdt").value;
+  if(!(a>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)){$("xa").focus();return}
+  var o={id:xid||uid(),d:d,t:xt,a:Math.round(a*100)/100,c:xt==="r"?"Revenu":$("xc").value,n:$("xn").value.trim()},i=S.tx.findIndex(function(t){return t.id===xid});
+  if(xid&&i>=0)S.tx[i]=o;else S.tx.push(o);save();fcur=new Date(+d.slice(0,4),+d.slice(5,7)-1,1);$("xd").close();renderF();
+};
 $("xr").onclick=function(){if(!arm2){arm2=true;this.textContent="Confirmer la suppression";return}S.tx=S.tx.filter(function(t){return t.id!==xid});save();$("xd").close();renderF()};
 $("xx").onclick=function(){$("xd").close()};
 function openG(g){gid=g?g.id:null;arm2=false;$("gh").textContent=g?"Objectif d’épargne":"Nouvel objectif";$("gn").value=g?g.n:"";$("gg").value=g?g.t:"";$("gc").value="";$("gsv").textContent=g?"Déjà épargné : "+money(gSum(g)):"";$("gr").classList.toggle("hide",!g);$("gr").textContent="Supprimer l’objectif";$("gd").showModal()}
-$("gs").onclick=function(){var n=$("gn").value.trim(),t=parseFloat($("gg").value)||0,c=parseFloat($("gc").value)||0;if(!n){$("gn").focus();return}
-var g=S.goals.filter(function(x){return x.id===gid})[0];if(!g){g={id:uid(),n:n,t:t,c:[]};S.goals.push(g)}g.n=n;g.t=t;if(c)g.c.push({d:fk(new Date()),a:Math.round(c*100)/100});save();$("gd").close();renderF()};
+$("gs").onclick=function(){var n=$("gn").value.trim(),t=parseFloat($("gg").value)||0,c=parseFloat($("gc").value)||0;if(!n){$("gn").focus();return}var g=S.goals.filter(function(x){return x.id===gid})[0];if(!g){g={id:uid(),n:n,t:t,c:[]};S.goals.push(g)}g.n=n;g.t=t;if(c)g.c.push({d:fk(new Date()),a:Math.round(c*100)/100});save();$("gd").close();renderF()};
 $("gr").onclick=function(){if(!arm2){arm2=true;this.textContent="Confirmer la suppression";return}S.goals=S.goals.filter(function(x){return x.id!==gid});save();$("gd").close();renderF()};
 $("gx").onclick=function(){$("gd").close()};
 $("qadd").onclick=function(){openX(null)};$("gadd").onclick=function(){openG(null)};
 $("fp").onclick=function(){fcur=new Date(fcur.getFullYear(),fcur.getMonth()-1,1);renderF()};
 $("fn").onclick=function(){fcur=new Date(fcur.getFullYear(),fcur.getMonth()+1,1);renderF()};
-var G={tok:null,exp:0,email:"",busy:false},GT=null;
-try{G.email=localStorage.getItem("jt-g")||""}catch(e){}
+
+/* Confirmation modal helper */
+var confirmCb=null,cancelCb=null;
+function askConfirm(title,msg,cb,onCancel){
+  $("ctit").textContent=title;$("cmsg").textContent=msg;confirmCb=cb;cancelCb=onCancel||null;$("cdl").showModal();
+}
+$("cno").onclick=function(){var fn=cancelCb;confirmCb=null;cancelCb=null;$("cdl").close();if(fn)fn()};
+$("cok").onclick=function(){var fn=confirmCb;confirmCb=null;cancelCb=null;$("cdl").close();if(fn)fn()};
+
+/* Google Sign-In (Firebase Auth -> OAuth Access Token) & Google Drive appDataFolder Storage */
+var G={user:null,email:"",name:"",pic:"",busy:false,fbAuth:null,fbSignIn:null,fbSignOut:null,fbReady:false},GT=null,CID_KEY="jt-cid",fbConfig=null;
+var cachedAccessToken=null;
+var SCOPES=["https://www.googleapis.com/auth/drive.appdata","https://www.googleapis.com/auth/userinfo.email"];
+try{
+  var scid=localStorage.getItem(CID_KEY)||"";
+  if(scid)$("gcid").value=scid;
+}catch(e){}
+function getClientId(){
+  var local="";try{local=(localStorage.getItem(CID_KEY)||"").trim()}catch(e){}
+  if(local)return local;
+  if(fbConfig&&fbConfig.oAuthClientId)return fbConfig.oAuthClientId;
+  var w=window.GOOGLE_CLIENT_ID||"";
+  return(w&&w.indexOf("COLLE")!==0)?w:"";
+}
+$("gcsv").onclick=function(){
+  var v=$("gcid").value.trim();
+  try{if(v)localStorage.setItem(CID_KEY,v);else localStorage.removeItem(CID_KEY)}catch(e){}
+  gset(v?"Identifiant client enregistré. Touche Se connecter avec Google.":"Identifiant local effacé.");
+};
 function gset(t){$("gst").textContent=t}
-function gui(){var on=!!G.email;$("gb").classList.toggle("hide",on);$("gsy").classList.toggle("hide",!on);$("go").classList.toggle("hide",!on)}
-function sched(){if(!G.email)return;clearTimeout(GT);GT=setTimeout(function(){sync(false)},2500)}
+function gui(){
+  var on=!!G.email;
+  $("gb").classList.toggle("hide",on);
+  $("gsy").classList.toggle("hide",!on);
+  $("go").classList.toggle("hide",!on);
+  $("gdel").classList.toggle("hide",!on);
+  $("gprof").classList.toggle("hide",!on);
+  if(on){
+    $("gnm").textContent=G.name||G.email;
+    $("gem").textContent=G.email;
+    if(G.pic){$("gpic").src=G.pic;$("gpic").classList.remove("hide")}
+    else $("gpic").classList.add("hide");
+  }
+}
+function initFirebaseAuth(){
+  return fetch("firebase-applet-config.json",{cache:"no-cache"}).then(function(r){
+    return r.ok?r.json():null;
+  }).then(function(cfg){
+    if(!cfg||!cfg.apiKey)return null;
+    fbConfig=cfg;
+    return Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js")
+    ]).then(function(mods){
+      var app=mods[0].initializeApp(cfg);
+      var authMod=mods[1];
+      var auth=authMod.getAuth(app);
+      var provider=new authMod.GoogleAuthProvider();
+      SCOPES.forEach(function(s){provider.addScope(s)});
+      G.fbAuth=auth;
+      G.fbReady=true;
+      authMod.onAuthStateChanged(auth,function(user){
+        if(user){
+          G.user=user;
+          G.email=user.email||"";
+          G.name=user.displayName||"";
+          G.pic=user.photoURL||"";
+          if(!cachedAccessToken){
+            gset("Connecté : "+G.email+" · Touche Synchroniser pour actualiser Google Drive.");
+          }
+        }else{
+          G.user=null;
+          G.email="";G.name="";G.pic="";
+          cachedAccessToken=null;
+          gset("Non connecté. Les données restent sur cet appareil.");
+        }
+        gui();
+      });
+      G.fbSignIn=function(){
+        return authMod.signInWithPopup(auth,provider).then(function(result){
+          var cred=authMod.GoogleAuthProvider.credentialFromResult(result);
+          if(!cred||!cred.accessToken)throw new Error("token");
+          cachedAccessToken=cred.accessToken;
+          G.user=result.user;
+          G.email=result.user.email||"";
+          G.name=result.user.displayName||"";
+          G.pic=result.user.photoURL||"";
+          gui();
+          return cachedAccessToken;
+        });
+      };
+      G.fbSignOut=function(){
+        cachedAccessToken=null;
+        return authMod.signOut(auth);
+      };
+    });
+  }).catch(function(){});
+}
+var fbInitPromise=initFirebaseAuth();
+function sched(){if(!G.email||!cachedAccessToken)return;clearTimeout(GT);GT=setTimeout(function(){sync(false,true)},2500)}
 function un(a,b){var o={};a.concat(b).forEach(function(x){o[x]=1});return Object.keys(o)}
 function allP(){return tx("readonly",function(s,res){var r=s.getAll();r.onsuccess=function(){res(r.result)}}).then(function(r){return r||mem.slice()})}
-function gtok(ia){return new Promise(function(res,rej){
-if(G.tok&&Date.now()<G.exp-60000)return res(G.tok);
-var id=window.GOOGLE_CLIENT_ID;
-if(!id||id.indexOf("COLLE")===0)return rej(new Error("config"));
-if(!window.google||!google.accounts)return rej(new Error("hors ligne"));
-var c=google.accounts.oauth2.initTokenClient({client_id:id,scope:"https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email",login_hint:G.email||undefined,callback:function(r){if(r.access_token){G.tok=r.access_token;G.exp=Date.now()+(+r.expires_in||3600)*1000;res(G.tok)}else rej(new Error(r.error||"auth"))},error_callback:function(e){rej(new Error((e&&e.type)||"auth"))}});
-c.requestAccessToken({prompt:(ia&&!G.email)?"select_account":""})})}
-function gf(u,o){o=o||{};o.headers=Object.assign({Authorization:"Bearer "+G.tok},o.headers||{});return fetch(u,o).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r})}
+function gtok(ia){
+  return fbInitPromise.then(function(){
+    if(cachedAccessToken)return cachedAccessToken;
+    if(G.fbReady&&G.fbSignIn){
+      if(!ia)return Promise.reject(new Error("reauth"));
+      return G.fbSignIn();
+    }
+    return new Promise(function(res,rej){
+      var id=getClientId();
+      if(!id)return rej(new Error("config"));
+      if(!window.google||!google.accounts)return rej(new Error("hors ligne"));
+      var c=google.accounts.oauth2.initTokenClient({
+        client_id:id,
+        scope:SCOPES.join(" "),
+        login_hint:G.email||undefined,
+        callback:function(r){
+          if(r.access_token){cachedAccessToken=r.access_token;res(cachedAccessToken)}
+          else rej(new Error(r.error||"auth"));
+        },
+        error_callback:function(e){rej(new Error((e&&e.type)||"auth"))}
+      });
+      c.requestAccessToken({prompt:(ia&&!G.email)?"select_account":""});
+    });
+  });
+}
+function gf(u,o){o=o||{};o.headers=Object.assign({Authorization:"Bearer "+cachedAccessToken},o.headers||{});return fetch(u,o).then(function(r){if(r.status===401){cachedAccessToken=null}if(!r.ok)throw new Error("HTTP "+r.status);return r})}
 function gfind(n){return gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='"+n+"'")).then(function(r){return r.json()}).then(function(j){return j.files[0]&&j.files[0].id})}
 function gget(n){return gfind(n).then(function(id){if(!id)return null;return gf("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media").then(function(r){return r.json()})})}
-function gput(n,obj){return gfind(n).then(function(id){var b="jtb"+Date.now(),meta=id?{}:{name:n,parents:["appDataFolder"]},body="--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(obj)+"\r\n--"+b+"--";
-return gf("https://www.googleapis.com/upload/drive/v3/files"+(id?"/"+id:"")+"?uploadType=multipart",{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})}
-function sync(ia){
-if(G.busy)return Promise.resolve();
-G.busy=true;gset("Synchronisation…");
-return gtok(ia).then(function(){return Promise.all([gget("data.json"),gget("photos.json"),allP()])}).then(function(a){
-var rd=a[0],rp=a[1]||{p:[],dp:[]},lp=a[2],pull=!!rd&&(rd.mod||0)>(S.mod||0),push=!rd||(S.mod||0)>(rd.mod||0);
-if(pull){["rate","cur","hd","days","notes","tx","goals","mod","dp"].forEach(function(k){if(rd[k]!==undefined)S[k]=rd[k]});persist()}
-var dp=un(S.dp||[],rp.dp||[]),seen={},all=[];
-lp.concat(rp.p||[]).forEach(function(p){if(dp.indexOf(p.id)<0&&!seen[p.id]){seen[p.id]=1;all.push(p)}});
-var li=lp.map(function(p){return p.id}),ri=(rp.p||[]).map(function(p){return p.id}),
-addL=all.filter(function(p){return li.indexOf(p.id)<0}),delL=lp.filter(function(p){return dp.indexOf(p.id)>=0}),
-chgP=all.length!==ri.length||all.some(function(p){return ri.indexOf(p.id)<0})||dp.length!==(rp.dp||[]).length;
-if(dp.length!==(S.dp||[]).length){S.dp=dp;persist();push=true}else S.dp=dp;
-return Promise.all(addL.map(pAdd).concat(delL.map(function(p){return pDel(p.id)}))).then(function(){return push?gput("data.json",S):0}).then(function(){return chgP?gput("photos.json",{p:all,dp:dp}):0}).then(function(){return pull||addL.length>0||delL.length>0})
-}).then(function(ch){
-if(G.email)return ch;
-return gf("https://www.googleapis.com/oauth2/v3/userinfo").then(function(r){return r.json()}).then(function(u){G.email=u.email||"compte Google";try{localStorage.setItem("jt-g",G.email)}catch(e){}return ch})
-}).then(function(ch){G.busy=false;gui();gset("Connecté : "+G.email+" · synchronisé à "+new Date().toLocaleTimeString("fr-CA",{hour:"2-digit",minute:"2-digit"}));if(ch){$("rate").value=S.rate;$("cur").value=S.cur;$("hd").value=S.hd;render();renderF();loadPD()}}).catch(function(e){G.busy=false;gui();gset(e.message==="config"?"Connexion Google non configurée : ajoute ton identifiant client dans config.js (voir LISEZ-MOI).":G.email?"Hors ligne ou reconnexion requise. Touche Synchroniser maintenant.":"Connexion Google impossible ("+e.message+").")})}
-$("gb").onclick=function(){sync(true)};$("gsy").onclick=function(){sync(true)};
-$("go").onclick=function(){try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}G.tok=null;G.email="";try{localStorage.removeItem("jt-g")}catch(e){}gui();gset("Non connecté. Les données restent sur cet appareil.")};
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&G.email)sync(false)});
-setInterval(function(){if(G.email&&!document.hidden)sync(false)},300000);
-window.addEventListener("load",function(){gui();if(G.email){gset("Connecté : "+G.email);sync(false)}});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+function gput(n,obj){return gfind(n).then(function(id){var b="jtb"+Date.now(),meta=id?{}:{name:n,parents:["appDataFolder"]},body="--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(obj)+"\r\n--"+b+"--";return gf("https://www.googleapis.com/upload/drive/v3/files"+(id?"/"+id:"")+"?uploadType=multipart",{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})}
+function confirmDriveWrite(msg){
+  return new Promise(function(res){
+    askConfirm("Mettre à jour Google Drive",msg,function(){res(true)},function(){res(false)});
+  });
+}
+function sync(ia,autoSkipPrompt){
+  if(G.busy)return Promise.resolve();
+  G.busy=true;gset("Synchronisation avec Google Drive…");
+  return gtok(ia).then(function(){return Promise.all([gget("data.json"),gget("photos.json"),allP()])}).then(function(a){
+    var rd=a[0],rp=a[1]||{p:[],dp:[]},lp=a[2],pull=!!rd&&(rd.mod||0)>(S.mod||0),push=!rd||(S.mod||0)>(rd.mod||0);
+    if(pull){["rate","cur","hd","tf","days","notes","tx","goals","mod","dp"].forEach(function(k){if(rd[k]!==undefined)S[k]=rd[k]});persist()}
+    var dp=un(S.dp||[],rp.dp||[]),seen={},all=[];
+    lp.concat(rp.p||[]).forEach(function(p){if(dp.indexOf(p.id)<0&&!seen[p.id]){seen[p.id]=1;all.push(p)}});
+    var li=lp.map(function(p){return p.id}),ri=(rp.p||[]).map(function(p){return p.id}),
+    addL=all.filter(function(p){return li.indexOf(p.id)<0}),delL=lp.filter(function(p){return dp.indexOf(p.id)>=0}),
+    chgP=all.length!==ri.length||all.some(function(p){return ri.indexOf(p.id)<0})||dp.length!==(rp.dp||[]).length;
+    if(dp.length!==(S.dp||[]).length){S.dp=dp;persist();push=true}else S.dp=dp;
+    var needsConfirm=!!rd&&push&&ia&&!autoSkipPrompt;
+    var writeCheck=needsConfirm?confirmDriveWrite("Enregistrer et mettre à jour vos données (heures, notes, finances) dans votre espace privé Google Drive ?"):Promise.resolve(true);
+    return writeCheck.then(function(ok){
+      if(!ok)return false;
+      return Promise.all(addL.map(pAdd).concat(delL.map(function(p){return pDel(p.id)}))).then(function(){return push?gput("data.json",S):0}).then(function(){return chgP?gput("photos.json",{p:all,dp:dp}):0}).then(function(){return pull||addL.length>0||delL.length>0});
+    });
+  }).then(function(ch){
+    if(G.email)return ch;
+    return gf("https://www.googleapis.com/oauth2/v3/userinfo").then(function(r){return r.json()}).then(function(u){
+      G.email=u.email||"compte Google";G.name=u.name||"";G.pic=u.picture||"";
+      return ch;
+    });
+  }).then(function(ch){
+    G.busy=false;gui();gset("Synchronisé avec Google Drive à "+fmtClockDate(new Date()));
+    if(ch){$("rate").value=S.rate;$("cur").value=S.cur;$("hd").value=S.hd;tfUI();render();renderF();loadPD()}
+  }).catch(function(e){
+    G.busy=false;gui();
+    if(e.message==="reauth"){
+      gset("Connecté : "+G.email+" · Touche Synchroniser pour actualiser Google Drive.");
+      return;
+    }
+    gset(e.message==="config"?"Connexion Google non configurée : ajoute ton ID client dans config.js ou ci-dessous.":G.email?"Reconnexion requise ou hors ligne. Touche Synchroniser avec Google Drive.":"Connexion Google impossible ("+e.message+").");
+  });
+}
+$("gb").onclick=function(){sync(true,false)};
+$("gsy").onclick=function(){sync(true,false)};
+$("go").onclick=function(){
+  var p=G.fbSignOut?G.fbSignOut():Promise.resolve();
+  try{if(cachedAccessToken&&window.google&&google.accounts)google.accounts.oauth2.revoke(cachedAccessToken)}catch(e){}
+  cachedAccessToken=null;G.user=null;G.email="";G.name="";G.pic="";
+  p.finally(function(){gui();gset("Non connecté. Les données restent sur cet appareil.")});
+};
+$("gdel").onclick=function(){
+  askConfirm(
+    "Effacer la sauvegarde Google Drive",
+    "Cette action supprimera les fichiers data.json et photos.json stockés dans votre espace privé Google Drive. Les données locales sur cet appareil seront conservées.",
+    function(){
+      gset("Suppression sur Google Drive…");
+      gtok(true).then(function(){
+        return Promise.all([gfind("data.json"),gfind("photos.json")]);
+      }).then(function(ids){
+        return Promise.all(ids.filter(Boolean).map(function(id){
+          return gf("https://www.googleapis.com/drive/v3/files/"+id,{method:"DELETE"});
+        }));
+      }).then(function(){
+        gset("Sauvegarde Google Drive supprimée. Touche Synchroniser pour renvoyer les données locales.");
+      }).catch(function(e){
+        gset("Erreur lors de la suppression Google Drive ("+e.message+").");
+      });
+    }
+  );
+};
+
+/* Local JSON Export / Import */
+$("expb").onclick=function(){
+  var blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="journal-travail-"+fk(new Date())+".json";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+  $("bkst").textContent="Sauvegarde exportée.";
+};
+$("impb").onclick=function(){$("impf").click()};
+$("impf").onchange=function(e){
+  var f=e.target.files[0];e.target.value="";if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var o=JSON.parse(rd.result);
+      if(!o||typeof o!=="object"||!o.days)throw new Error("format");
+      askConfirm("Importer une sauvegarde","Remplacer les données locales actuelles par le fichier sélectionné ?",function(){
+        S.rate=+o.rate||0;S.cur=o.cur==="USD"?"USD":"CAD";S.hd=o.hd!=null?+o.hd:8;S.tf=o.tf==="12h"?"12h":"24h";
+        S.days=o.days||{};S.notes=o.notes||{};S.tx=o.tx||[];S.goals=o.goals||[];S.dp=o.dp||[];
+        save();$("rate").value=S.rate;$("cur").value=S.cur;$("hd").value=S.hd;tfUI();render();renderF();
+        $("bkst").textContent="Données importées avec succès.";
+      });
+    }catch(err){$("bkst").textContent="Fichier JSON invalide."}
+  };
+  rd.readAsText(f);
+};
+
+/* GitHub OTA Update Checker */
+var REPO_KEY="jt-repo",swReg=null,pendingUpdate=null;
+function getRepo(){
+  var s="";try{s=(localStorage.getItem(REPO_KEY)||"").trim()}catch(e){}
+  return s||window.GITHUB_REPO||"Gavosta/Journal-travail";
+}
+$("ghr").value=getRepo();
+$("ghr").onchange=function(){
+  var v=this.value.trim();
+  try{if(v)localStorage.setItem(REPO_KEY,v);else localStorage.removeItem(REPO_KEY)}catch(e){}
+};
+$("aver").textContent="v"+APP_VERSION+" (#"+APP_BUILD+")";
+function cmpVer(a,b){
+  var pa=String(a||"0").replace(/^v/i,"").split(".").map(Number),
+      pb=String(b||"0").replace(/^v/i,"").split(".").map(Number);
+  for(var i=0;i<Math.max(pa.length,pb.length);i++){
+    var x=pa[i]||0,y=pb[i]||0;if(x!==y)return x>y?1:-1;
+  }
+  return 0;
+}
+function showUpBanner(ver,notes){
+  pendingUpdate=ver;
+  $("upt").textContent="Mise à jour v"+ver+" disponible";
+  $("upd").textContent=notes||"Actualiser depuis GitHub sans retélécharger l’application.";
+  $("upb").classList.remove("hide");
+}
+function applyOtaUpdate(){
+  var p=Promise.resolve();
+  if(swReg){
+    p=swReg.update().catch(function(){}).then(function(){
+      if(swReg.active)swReg.active.postMessage("CLEAR_CACHE");
+      if(swReg.waiting)swReg.waiting.postMessage("SKIP_WAITING");
+    });
+  }
+  if("caches" in window){
+    p=p.then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){});
+  }
+  p.then(function(){location.reload()});
+}
+$("upgo").onclick=applyOtaUpdate;
+function checkUpdates(manual){
+  var repo=getRepo();
+  if(manual)$("upst").textContent="Vérification sur GitHub…";
+  var localCheck=fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+  var ghRaw=fetch("https://raw.githubusercontent.com/"+repo+"/main/version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+  return Promise.all([localCheck,ghRaw]).then(function(res){
+    var vLocal=res[0],vGh=res[1],best=null;
+    [vLocal,vGh].forEach(function(v){
+      if(!v||!v.version)return;
+      if(!best||cmpVer(v.version,best.version)>0||(cmpVer(v.version,best.version)===0&&(+v.build||0)>(+best.build||0)))best=v;
+    });
+    $("achk").textContent=fmtClockDate(new Date());
+    if(best&&(cmpVer(best.version,APP_VERSION)>0||(cmpVer(best.version,APP_VERSION)===0&&(+best.build||0)>APP_BUILD))){
+      showUpBanner(best.version,best.notes||"");
+      $("upst").textContent="Nouvelle version v"+best.version+" prête à installer.";
+    }else{
+      if(manual)$("upst").textContent="Application à jour (v"+APP_VERSION+").";
+    }
+    if(swReg)swReg.update().catch(function(){});
+  }).catch(function(){
+    if(manual)$("upst").textContent="Impossible de joindre GitHub hors ligne.";
+  });
+}
+$("chkup").onclick=function(){checkUpdates(true)};
+
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden){
+    if(G.email&&cachedAccessToken)sync(false,true);
+    checkUpdates(false);
+  }
+});
+setInterval(function(){if(G.email&&cachedAccessToken&&!document.hidden)sync(false,true)},300000);
+window.addEventListener("load",function(){
+  gui();
+  if(G.email&&cachedAccessToken){gset("Connecté : "+G.email);sync(false,true)}
+  checkUpdates(false);
+});
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").then(function(reg){
+    swReg=reg;
+    reg.addEventListener("updatefound",function(){
+      var nw=reg.installing;if(!nw)return;
+      nw.addEventListener("statechange",function(){
+        if(nw.state==="installed"&&navigator.serviceWorker.controller){
+          showUpBanner(pendingUpdate||APP_VERSION,"Nouvelle version prête depuis GitHub.");
+        }
+      });
+    });
+  }).catch(function(){});
+}
 render();loadPD();
 </script>
 </body>

@@ -1,0 +1,6 @@
+{
+  "version": "1.1.0",
+  "build": 1,
+  "repo": "Gavosta/Journal-travail",
+  "notes": "Format 12h/24h, optimisation mobile/tablette (zone sécurisée), connexion Google Drive et mises à jour OTA GitHub."
+}
