@@ -383,7 +383,31 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
 <nav><button id="n1" class="on">Calendrier</button><button id="n3">Finances</button><button id="n2">Paramètres</button></nav>
 <script>
 var APP_VERSION="1.2.0",APP_BUILD=2;
-try{if(window.AndroidOTA&&AndroidOTA.getAppVersion){var av=AndroidOTA.getAppVersion();if(av)APP_VERSION=av;}}catch(e){}
+function cmpVer(a,b){
+  var pa=String(a||"0").replace(/^v/i,"").split(".").map(Number),
+      pb=String(b||"0").replace(/^v/i,"").split(".").map(Number);
+  for(var i=0;i<Math.max(pa.length,pb.length);i++){
+    var x=pa[i]||0,y=pb[i]||0;if(x!==y)return x>y?1:-1;
+  }
+  return 0;
+}
+try{
+  if(window.AndroidOTA){
+    if(AndroidOTA.getAppVersion){var av=AndroidOTA.getAppVersion();if(av)APP_VERSION=av;}
+    if(AndroidOTA.getAppBuild){var ab=+AndroidOTA.getAppBuild();if(ab>0)APP_BUILD=ab;}
+    var prevNative=+localStorage.getItem("jt-native-build")||0;
+    if(prevNative!==APP_BUILD){
+      localStorage.setItem("jt-native-build",String(APP_BUILD));
+      localStorage.removeItem("jt-ota-ver");
+      localStorage.removeItem("jt-ota-build");
+    }else{
+      var ov=localStorage.getItem("jt-ota-ver")||"",ob=+localStorage.getItem("jt-ota-build")||0;
+      if(ov&&(cmpVer(ov,APP_VERSION)>0||(cmpVer(ov,APP_VERSION)===0&&ob>APP_BUILD))){
+        APP_VERSION=ov;APP_BUILD=ob;
+      }
+    }
+  }
+}catch(e){}
 var KEY="journal-travail-v1";
 var S={rate:25,cur:"CAD",hd:8,tf:"24h",days:{},notes:{},tx:[],goals:[],mod:0,dp:[]};
 try{
@@ -1001,7 +1025,7 @@ $("impf").onchange=function(e){
 };
 
 /* GitHub OTA Update Checker */
-var REPO_KEY="jt-repo",swReg=null,pendingUpdate=null;
+var REPO_KEY="jt-repo",swReg=null,pendingUpdate=null,pendingBuild=0;
 function getRepo(){
   var s="";try{s=(localStorage.getItem(REPO_KEY)||"").trim()}catch(e){}
   return s||window.GITHUB_REPO||"Gavosta/Journal-travail";
@@ -1014,16 +1038,9 @@ $("ghr").onchange=function(){
   $("redirhint").textContent=getPagesBaseUrl()+"oauth.html";
 };
 $("aver").textContent="v"+APP_VERSION+" (#"+APP_BUILD+")";
-function cmpVer(a,b){
-  var pa=String(a||"0").replace(/^v/i,"").split(".").map(Number),
-      pb=String(b||"0").replace(/^v/i,"").split(".").map(Number);
-  for(var i=0;i<Math.max(pa.length,pb.length);i++){
-    var x=pa[i]||0,y=pb[i]||0;if(x!==y)return x>y?1:-1;
-  }
-  return 0;
-}
-function showUpBanner(ver,notes){
+function showUpBanner(ver,notes,bld){
   pendingUpdate=ver;
+  pendingBuild=+bld||0;
   $("upt").textContent="Mise à jour v"+ver+" disponible";
   $("upd").textContent=notes||"Actualiser depuis GitHub sans retélécharger l’application.";
   $("upb").classList.remove("hide");
@@ -1047,6 +1064,10 @@ function applyOtaUpdate(){
         }
       });
       if(okIndex){
+        try{
+          if(pendingUpdate)localStorage.setItem("jt-ota-ver",String(pendingUpdate));
+          if(pendingBuild)localStorage.setItem("jt-ota-build",String(pendingBuild));
+        }catch(e){}
         AndroidOTA.reloadApp();
       }else{
         $("upgo").disabled=false;$("upgo").textContent="Mettre à jour";
@@ -1069,9 +1090,9 @@ function applyOtaUpdate(){
 }
 $("upgo").onclick=applyOtaUpdate;
 function checkUpdates(manual){
-  var repo=getRepo();
+  var repo=getRepo(),isNative=!!window.AndroidOTA;
   if(manual)$("upst").textContent="Vérification sur GitHub…";
-  var localCheck=fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+  var localCheck=isNative?Promise.resolve(null):fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
   var ghRaw=fetch("https://raw.githubusercontent.com/"+repo+"/main/version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
   return Promise.all([localCheck,ghRaw]).then(function(res){
     var vLocal=res[0],vGh=res[1],best=null;
@@ -1081,9 +1102,10 @@ function checkUpdates(manual){
     });
     $("achk").textContent=fmtClockDate(new Date());
     if(best&&(cmpVer(best.version,APP_VERSION)>0||(cmpVer(best.version,APP_VERSION)===0&&(+best.build||0)>APP_BUILD))){
-      showUpBanner(best.version,best.notes||"");
+      showUpBanner(best.version,best.notes||"",best.build);
       $("upst").textContent="Nouvelle version v"+best.version+" prête à installer.";
     }else{
+      $("upb").classList.add("hide");
       if(manual)$("upst").textContent="Application à jour (v"+APP_VERSION+").";
     }
     if(swReg)swReg.update().catch(function(){});

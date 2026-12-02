@@ -49,15 +49,18 @@ jobs:
             TAG="v${BASE_VER}.${{ github.run_number }}"
           fi
           CLEAN_VER="${TAG#v}"
+          BUILD_NUM=$((10#${{ github.run_number }}))
+          if [ "$BUILD_NUM" -lt 1 ]; then BUILD_NUM=1; fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "clean_ver=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "build_num=$BUILD_NUM" >> "$GITHUB_OUTPUT"
 
           node -e "
             const fs = require('fs');
             let data = {};
             try { data = JSON.parse(fs.readFileSync('version.json', 'utf8')); } catch {}
             data.version = '$CLEAN_VER';
-            data.build = Number('${{ github.run_number }}') || 1;
+            data.build = Number('$BUILD_NUM') || 1;
             data.repo = '${{ github.repository }}';
             data.updatedAt = new Date().toISOString();
             fs.writeFileSync('version.json', JSON.stringify(data, null, 2) + '\n');
@@ -131,6 +134,7 @@ jobs:
         run: |
           PKG="${{ steps.sign.outputs.pkg }}"
           CLEAN_VER="${{ steps.meta.outputs.clean_ver }}"
+          BUILD_NUM="${{ steps.meta.outputs.build_num }}"
           KS_PASS="${{ steps.sign.outputs.ks_pass }}"
           K_ALIAS="${{ steps.sign.outputs.k_alias }}"
           K_PASS="${{ steps.sign.outputs.k_pass }}"
@@ -339,6 +343,12 @@ jobs:
 
               otaDir = new File(getFilesDir(), "ota");
               if (!otaDir.exists()) otaDir.mkdirs();
+              int apkBuild = $BUILD_NUM;
+              android.content.SharedPreferences otaPrefs = getSharedPreferences("ota_meta", MODE_PRIVATE);
+              if (otaPrefs.getInt("apk_build", 0) != apkBuild) {
+                clearDir(otaDir);
+                otaPrefs.edit().putInt("apk_build", apkBuild).apply();
+              }
 
               rootLayout = new FrameLayout(this);
               boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -533,10 +543,25 @@ jobs:
               return "application/octet-stream";
             }
 
+            private void clearDir(File dir) {
+              if (dir == null || !dir.exists()) return;
+              File[] list = dir.listFiles();
+              if (list == null) return;
+              for (File f : list) {
+                if (f.isDirectory()) clearDir(f);
+                f.delete();
+              }
+            }
+
             class OtaBridge {
               @JavascriptInterface
               public String getAppVersion() {
                 return "$CLEAN_VER";
+              }
+
+              @JavascriptInterface
+              public int getAppBuild() {
+                return $BUILD_NUM;
               }
 
               @JavascriptInterface
