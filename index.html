@@ -238,11 +238,11 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
           <button type="button" data-tf="24h" class="on">24 heures (17:00)</button>
           <button type="button" data-tf="12h">12 heures (5:00 PM)</button>
         </div>
-        <p class="mu">Les données sont toujours enregistrées localement sur l’appareil, même hors ligne.</p>
+        <p class="mu">Les données sont enregistrées automatiquement en local sur l’appareil (hors ligne) et synchronisées avec votre compte Google dès qu’une connexion est active.</p>
       </div>
       <div class="card">
         <h2 style="margin:0 0 6px;font-size:18px">Mises à jour GitHub (OTA)</h2>
-        <div class="row"><span>Version installée</span><b id="aver">v1.1.0</b></div>
+        <div class="row"><span>Version installée</span><b id="aver">v1.2.0</b></div>
         <div class="row"><span>Dernière vérification</span><span id="achk" class="mu">—</span></div>
         <label for="ghr">Dépôt GitHub (utilisateur/dépôt)</label>
         <input id="ghr" type="text" placeholder="Gavosta/Journal-De-Travail">
@@ -279,13 +279,13 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
         <button class="sec hide" id="go" type="button">Se déconnecter</button>
         <button class="dng hide" id="gdel" type="button">Effacer la sauvegarde Google Drive</button>
         <details style="margin-top:10px">
-          <summary class="mu" style="cursor:pointer">Identifiant client Google OAuth (optionnel)</summary>
+          <summary class="mu" style="cursor:pointer">Identifiant client Google OAuth</summary>
           <label for="gcid">ID client Google (.apps.googleusercontent.com)</label>
           <input id="gcid" type="text" placeholder="Ex. 123456-abc.apps.googleusercontent.com">
           <button class="sec" id="gcsv" type="button">Enregistrer l’ID client</button>
-          <p class="mu" style="margin-top:6px">Laisse vide pour utiliser la connexion intégrée. Si tu utilises ton propre ID client, ajoute <code id="redirhint"></code> dans ses URI de redirection autorisés.</p>
+          <p class="mu" style="margin-top:6px">Ajoute <code id="redirhint"></code> dans les URI de redirection autorisés de ton ID client Google si tu utilises une redirection externe.</p>
         </details>
-        <p class="mu">Vos heures, notes, finances et photos sont stockées directement dans votre espace privé Google Drive (appDataFolder) au lieu d’une base Firebase.</p>
+        <p class="mu">Vos heures, notes, finances et photos sont enregistrées en local pour le hors ligne et synchronisées directement avec votre espace privé Google Drive (appDataFolder), sans Firebase.</p>
       </div>
       <div class="card">
         <h2 style="margin:0 0 6px;font-size:18px">Sauvegarde locale (JSON)</h2>
@@ -410,24 +410,86 @@ try{
     }
   }
 }catch(e){}
+
 var KEY="journal-travail-v1";
 var S={rate:25,cur:"CAD",hd:8,tf:"24h",days:{},notes:{},tx:[],goals:[],mod:0,dp:[]};
+function applyStateObj(o){
+  if(!o||typeof o!=="object")return;
+  S.rate=+o.rate||0;
+  S.cur=o.cur==="USD"?"USD":"CAD";
+  S.hd=o.hd!=null?+o.hd:8;
+  S.tf=o.tf==="12h"?"12h":"24h";
+  S.days=o.days||{};
+  S.notes=o.notes||{};
+  S.tx=o.tx||[];
+  S.goals=o.goals||[];
+  S.mod=+o.mod||0;
+  S.dp=o.dp||[];
+}
 try{
   var r=localStorage.getItem(KEY);
-  if(r){
-    var o=JSON.parse(r);
-    if(o&&typeof o==="object"){
-      S.rate=+o.rate||0;S.cur=o.cur==="USD"?"USD":"CAD";S.hd=o.hd!=null?+o.hd:8;
-      S.tf=o.tf==="12h"?"12h":"24h";
-      S.days=o.days||{};S.notes=o.notes||{};S.tx=o.tx||[];S.goals=o.goals||[];S.mod=+o.mod||0;S.dp=o.dp||[];
-    }
-  }
+  if(r)applyStateObj(JSON.parse(r));
 }catch(e){}
+
+var storeDbp=null;
+function storeIdb(){
+  return storeDbp||(storeDbp=new Promise(function(res){
+    try{
+      var q=indexedDB.open("jt-local",1);
+      q.onupgradeneeded=function(){q.result.createObjectStore("state",{keyPath:"id"})};
+      q.onsuccess=function(){res(q.result)};
+      q.onerror=function(){res(null)};
+    }catch(e){res(null)}
+  }));
+}
+function writeStateIdb(obj){
+  return storeIdb().then(function(db){
+    if(!db)return;
+    return new Promise(function(res){
+      try{
+        var t=db.transaction("state","readwrite");
+        t.objectStore("state").put({id:"main",data:obj});
+        t.oncomplete=function(){res(1)};
+        t.onerror=function(){res(null)};
+      }catch(e){res(null)}
+    });
+  });
+}
+function hydrateStateFromIdb(){
+  return storeIdb().then(function(db){
+    if(!db)return false;
+    return new Promise(function(res){
+      try{
+        var t=db.transaction("state","readonly");
+        var q=t.objectStore("state").get("main");
+        q.onsuccess=function(){
+          var rec=q.result&&q.result.data;
+          if(rec&&typeof rec==="object"&&(+rec.mod||0)>(+S.mod||0)){
+            applyStateObj(rec);
+            try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+            res(true);
+          }else res(false);
+        };
+        q.onerror=function(){res(false)};
+      }catch(e){res(false)}
+    });
+  });
+}
+
 var PENDING_SYNC_KEY="jt-pending-sync";
 function hasPendingSync(){try{return localStorage.getItem(PENDING_SYNC_KEY)==="1"}catch(e){return false}}
 function setPendingSync(v){try{if(v)localStorage.setItem(PENDING_SYNC_KEY,"1");else localStorage.removeItem(PENDING_SYNC_KEY)}catch(e){}}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function save(){S.mod=Date.now();setPendingSync(true);if(G&&G.busy)localEditInFlight=true;persist();sched()}
+function persist(){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  writeStateIdb(S);
+}
+function save(){
+  S.mod=Date.now();
+  setPendingSync(true);
+  if(G&&G.busy)localEditInFlight=true;
+  persist();
+  sched();
+}
 var $=function(i){return document.getElementById(i)};
 var today=new Date(),cur=new Date(today.getFullYear(),today.getMonth(),1),sel=fk(today),mode="w",edT="w";
 function p2(n){return n<10?"0"+n:""+n}
@@ -780,10 +842,10 @@ function askConfirm(title,msg,cb,onCancel){
 $("cno").onclick=function(){var fn=cancelCb;confirmCb=null;cancelCb=null;$("cdl").close();if(fn)fn()};
 $("cok").onclick=function(){var fn=confirmCb;confirmCb=null;cancelCb=null;$("cdl").close();if(fn)fn()};
 
-/* Google Sign-In (Firebase Auth -> OAuth Access Token) & Google Drive appDataFolder Storage */
-var G={user:null,email:"",name:"",pic:"",busy:false,fbAuth:null,fbSignIn:null,fbSignOut:null,fbReady:false},GT=null,CID_KEY="jt-cid",WEB_PROF_KEY="jt-gprof",fbConfig=null;
+/* Google OAuth (GIS / AndroidOTA / oauth.html) & Google Drive appDataFolder Storage (sans Firebase) */
+var G={email:"",name:"",pic:"",busy:false},GT=null,CID_KEY="jt-cid",WEB_PROF_KEY="jt-gprof";
 var cachedAccessToken=null,tokenExpiresAt=0,syncQueued=false,syncQueuedPrompt=true,localEditInFlight=false;
-var SCOPES=["https://www.googleapis.com/auth/drive.appdata","https://www.googleapis.com/auth/userinfo.email"];
+var SCOPES=["https://www.googleapis.com/auth/drive.appdata","https://www.googleapis.com/auth/userinfo.email","https://www.googleapis.com/auth/userinfo.profile"];
 function persistAuthState(){
   if(window.AndroidOTA&&AndroidOTA.saveAuth){
     try{
@@ -850,7 +912,6 @@ try{
 function getClientId(){
   var local="";try{local=(localStorage.getItem(CID_KEY)||"").trim()}catch(e){}
   if(local)return local;
-  if(fbConfig&&fbConfig.oAuthClientId)return fbConfig.oAuthClientId;
   var w=window.GOOGLE_CLIENT_ID||"";
   return(w&&w.indexOf("COLLE")!==0)?w:"";
 }
@@ -874,79 +935,6 @@ function gui(){
     else $("gpic").classList.add("hide");
   }
 }
-function hasCustomClientId(){
-  var local="";try{local=(localStorage.getItem(CID_KEY)||"").trim()}catch(e){}
-  if(local)return true;
-  var w=window.GOOGLE_CLIENT_ID||"";
-  return !!(w&&w.indexOf("COLLE")!==0);
-}
-var fbCfgPromise=fetch("firebase-applet-config.json",{cache:"no-cache"}).then(function(r){
-  return r.ok?r.json():null;
-}).then(function(cfg){
-  if(cfg&&cfg.apiKey)fbConfig=cfg;
-  return fbConfig;
-}).catch(function(){return null});
-function initFirebaseAuth(){
-  return fbCfgPromise.then(function(cfg){
-    if(!cfg||!cfg.apiKey)return null;
-    if(window.AndroidOTA&&AndroidOTA.startGoogleAuth)return null;
-    return Promise.all([
-      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js")
-    ]).then(function(mods){
-      var app=mods[0].initializeApp(cfg);
-      var authMod=mods[1];
-      var auth=authMod.getAuth(app);
-      var provider=new authMod.GoogleAuthProvider();
-      SCOPES.forEach(function(s){provider.addScope(s)});
-      G.fbAuth=auth;
-      G.fbReady=true;
-      authMod.onAuthStateChanged(auth,function(user){
-        if(user){
-          G.user=user;
-          G.email=user.email||"";
-          G.name=user.displayName||"";
-          G.pic=user.photoURL||"";
-          persistAuthState();
-          if(!cachedAccessToken){
-            gset(hasPendingSync()
-              ?"Connecté ("+G.email+") · Modifications locales en attente — touche Synchroniser pour envoyer sur Google Drive."
-              :"Connecté : "+G.email+" · Touche Synchroniser pour actualiser Google Drive.");
-          }
-        }else{
-          G.user=null;
-          G.email="";G.name="";G.pic="";
-          cachedAccessToken=null;tokenExpiresAt=0;
-          persistAuthState();
-          gset("Non connecté. Les données restent sur cet appareil.");
-        }
-        gui();
-      });
-      G.fbSignIn=function(){
-        if(G.email)provider.setCustomParameters({login_hint:G.email});
-        return authMod.signInWithPopup(auth,provider).then(function(result){
-          var cred=authMod.GoogleAuthProvider.credentialFromResult(result);
-          if(!cred||!cred.accessToken)throw new Error("token");
-          cachedAccessToken=cred.accessToken;
-          tokenExpiresAt=Date.now()+3500*1000;
-          G.user=result.user;
-          G.email=result.user.email||"";
-          G.name=result.user.displayName||"";
-          G.pic=result.user.photoURL||"";
-          persistAuthState();
-          gui();
-          return cachedAccessToken;
-        });
-      };
-      G.fbSignOut=function(){
-        cachedAccessToken=null;tokenExpiresAt=0;
-        persistAuthState();
-        return authMod.signOut(auth);
-      };
-    });
-  }).catch(function(){});
-}
-var fbInitPromise=initFirebaseAuth();
 function sched(immediate){
   if(!G.email)return;
   clearTimeout(GT);GT=null;
@@ -990,11 +978,13 @@ function getPagesBaseUrl(){
   if(name.toLowerCase().endsWith(".github.io"))return "https://"+name.toLowerCase()+"/";
   return "https://"+owner+".github.io/"+name+"/";
 }
-function requestSilentGisToken(ia){
+function requestGisToken(ia){
   return new Promise(function(res,rej){
     var id=getClientId();
     if(!id)return rej(new Error("config"));
-    if(!window.google||!google.accounts)return rej(new Error(ia?"hors ligne":"reauth"));
+    if(!window.google||!google.accounts||!google.accounts.oauth2){
+      return rej(new Error(ia?"hors ligne":"reauth"));
+    }
     var c=google.accounts.oauth2.initTokenClient({
       client_id:id,
       scope:SCOPES.join(" "),
@@ -1010,53 +1000,33 @@ function requestSilentGisToken(ia){
       },
       error_callback:function(e){rej(new Error(ia?((e&&e.type)||"auth"):"reauth"))}
     });
-    c.requestAccessToken({prompt:(ia&&!G.email)?"select_account":""});
+    c.requestAccessToken({prompt:ia?(G.email?"":"select_account"):"none"});
   });
 }
 function gtok(ia){
-  return fbInitPromise.then(function(){
-    if(cachedAccessToken&&(!tokenExpiresAt||tokenExpiresAt>Date.now()+30000)){
-      return cachedAccessToken;
-    }
-    if(cachedAccessToken){
-      cachedAccessToken=null;tokenExpiresAt=0;
-      persistAuthState();
-    }
-    if(window.AndroidOTA&&AndroidOTA.startGoogleAuth&&fbConfig&&fbConfig.apiKey&&!hasCustomClientId()){
-      if(!ia)return Promise.reject(new Error("reauth"));
-      return new Promise(function(res,rej){
-        androidAuthWaiter={res:res,rej:rej};
-        var cfgStr=JSON.stringify(fbConfig),scpStr=SCOPES.join(" ");
-        if(AndroidOTA.saveAuth)AndroidOTA.startGoogleAuth(cfgStr,scpStr,G.email||"");
-        else AndroidOTA.startGoogleAuth(cfgStr,scpStr);
-      });
-    }
-    if(window.AndroidOTA&&AndroidOTA.openExternalAuth){
-      if(!ia)return Promise.reject(new Error("reauth"));
-      var id=getClientId();
-      if(!id)return Promise.reject(new Error("config"));
-      return new Promise(function(res,rej){
-        androidAuthWaiter={res:res,rej:rej};
-        var redir=getPagesBaseUrl()+"oauth.html";
-        var u="https://accounts.google.com/o/oauth2/v2/auth?client_id="+encodeURIComponent(id)
-          +"&redirect_uri="+encodeURIComponent(redir)
-          +"&response_type=token"
-          +"&scope="+encodeURIComponent(SCOPES.join(" "))
-          +(G.email?"&login_hint="+encodeURIComponent(G.email):"&prompt=select_account");
-        AndroidOTA.openExternalAuth(u);
-      });
-    }
-    if(G.fbReady&&G.fbSignIn){
-      if(!ia){
-        if(G.email&&getClientId()&&window.google&&google.accounts){
-          return requestSilentGisToken(false);
-        }
-        return Promise.reject(new Error("reauth"));
-      }
-      return G.fbSignIn();
-    }
-    return requestSilentGisToken(ia);
-  });
+  if(cachedAccessToken&&(!tokenExpiresAt||tokenExpiresAt>Date.now()+30000)){
+    return Promise.resolve(cachedAccessToken);
+  }
+  if(cachedAccessToken){
+    cachedAccessToken=null;tokenExpiresAt=0;
+    persistAuthState();
+  }
+  if(window.AndroidOTA&&AndroidOTA.openExternalAuth){
+    var id=getClientId();
+    if(!id)return Promise.reject(new Error("config"));
+    if(!ia&&!navigator.onLine)return Promise.reject(new Error("reauth"));
+    return new Promise(function(res,rej){
+      androidAuthWaiter={res:res,rej:rej};
+      var redir=getPagesBaseUrl()+"oauth.html";
+      var u="https://accounts.google.com/o/oauth2/v2/auth?client_id="+encodeURIComponent(id)
+        +"&redirect_uri="+encodeURIComponent(redir)
+        +"&response_type=token"
+        +"&scope="+encodeURIComponent(SCOPES.join(" "))
+        +(G.email?"&login_hint="+encodeURIComponent(G.email):"&prompt=select_account");
+      AndroidOTA.openExternalAuth(u);
+    });
+  }
+  return requestGisToken(ia);
 }
 function gf(u,o){
   o=o||{};
@@ -1072,13 +1042,27 @@ function gf(u,o){
 }
 function gfind(n){return gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='"+n+"'")).then(function(r){return r.json()}).then(function(j){return j.files[0]&&j.files[0].id})}
 function gget(n){return gfind(n).then(function(id){if(!id)return null;return gf("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media").then(function(r){return r.json()})})}
-function gput(n,obj){return gfind(n).then(function(id){var b="jtb"+Date.now(),meta=id?{}:{name:n,parents:["appDataFolder"]},body="--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(obj)+"\r\n--"+b+"--";return gf("https://www.googleapis.com/upload/drive/v3/files"+(id?"/"+id:"")+"?uploadType=multipart",{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})}
+function gput(n,obj){return gfind(n).then(function(id){var b="jtb"+Date.now(),meta=id?{}:{name:n,parents:["appDataFolder"]},body="--"+b+"
+Content-Type: application/json
+
+"+JSON.stringify(meta)+"
+--"+b+"
+Content-Type: application/json
+
+"+JSON.stringify(obj)+"
+--"+b+"--";return gf("https://www.googleapis.com/upload/drive/v3/files"+(id?"/"+id:"")+"?uploadType=multipart",{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})}
 function confirmDriveWrite(msg){
   return new Promise(function(res){
     askConfirm("Mettre à jour Google Drive",msg,function(){res(true)},function(){res(false)});
   });
 }
 function sync(ia,autoSkipPrompt){
+  if(!navigator.onLine){
+    if(G.email){
+      gset("Hors ligne · Sauvegardé en local, synchro auto dès le retour du réseau.");
+    }
+    return Promise.resolve();
+  }
   if(G.busy){
     syncQueued=true;
     if(!autoSkipPrompt)syncQueuedPrompt=false;
@@ -1090,7 +1074,10 @@ function sync(ia,autoSkipPrompt){
   G.busy=true;gset("Synchronisation avec Google Drive…");
   return gtok(ia).then(function(){return Promise.all([gget("data.json"),gget("photos.json"),allP()])}).then(function(a){
     var rd=a[0],rp=a[1]||{p:[],dp:[]},lp=a[2],pull=!!rd&&(rd.mod||0)>(S.mod||0),push=!rd||(S.mod||0)>(rd.mod||0);
-    if(pull){["rate","cur","hd","tf","days","notes","tx","goals","mod","dp"].forEach(function(k){if(rd[k]!==undefined)S[k]=rd[k]});persist()}
+    if(pull){
+      ["rate","cur","hd","tf","days","notes","tx","goals","mod","dp"].forEach(function(k){if(rd[k]!==undefined)S[k]=rd[k]});
+      persist();
+    }
     var dp=un(S.dp||[],rp.dp||[]),seen={},all=[];
     lp.concat(rp.p||[]).forEach(function(p){if(dp.indexOf(p.id)<0&&!seen[p.id]){seen[p.id]=1;all.push(p)}});
     var li=lp.map(function(p){return p.id}),ri=(rp.p||[]).map(function(p){return p.id}),
@@ -1101,7 +1088,10 @@ function sync(ia,autoSkipPrompt){
     var writeCheck=needsConfirm?confirmDriveWrite("Enregistrer et mettre à jour vos données (heures, notes, finances) dans votre espace privé Google Drive ?"):Promise.resolve(true);
     return writeCheck.then(function(ok){
       if(!ok)return{changed:false,wrote:false};
-      return Promise.all(addL.map(pAdd).concat(delL.map(function(p){return pDel(p.id)}))).then(function(){return push?gput("data.json",S):0}).then(function(){return chgP?gput("photos.json",{p:all,dp:dp}):0}).then(function(){return{changed:pull||addL.length>0||delL.length>0,wrote:true}});
+      return Promise.all(addL.map(pAdd).concat(delL.map(function(p){return pDel(p.id)}))).then(function(){
+        if(addL.length||delL.length||pull)persist();
+        return push?gput("data.json",S):0;
+      }).then(function(){return chgP?gput("photos.json",{p:all,dp:dp}):0}).then(function(){return{changed:pull||addL.length>0||delL.length>0,wrote:true}});
     });
   }).then(function(res){
     var ch=res&&res.changed,wrote=res&&res.wrote;
@@ -1113,9 +1103,10 @@ function sync(ia,autoSkipPrompt){
     });
   }).then(function(res){
     G.busy=false;gui();
+    persist();
     if(res&&res.wrote&&!syncQueued&&!localEditInFlight)setPendingSync(false);
     persistAuthState();
-    gset("Synchronisé avec Google Drive à "+fmtClockDate(new Date()));
+    gset("Synchronisé avec Google Drive à "+fmtClockDate(new Date())+" · Copie locale à jour");
     if(res&&res.ch){$("rate").value=S.rate;$("cur").value=S.cur;$("hd").value=S.hd;tfUI();render();renderF();loadPD()}
     if(syncQueued){
       var np=syncQueuedPrompt;syncQueued=false;syncQueuedPrompt=true;
@@ -1134,18 +1125,17 @@ function sync(ia,autoSkipPrompt){
       gset(G.email?"Connexion annulée. Touche Synchroniser pour réessayer.":"Connexion annulée.");
       return;
     }
-    gset(e.message==="config"?"Connexion Google non configurée : ajoute ton ID client dans config.js ou ci-dessous.":G.email?"Reconnexion requise ou hors ligne. Touche Synchroniser avec Google Drive.":"Connexion Google impossible ("+e.message+").");
+    gset(e.message==="config"?"Connexion Google non configurée : ajoute ton ID client dans config.js ou ci-dessous.":G.email?"Hors ligne ou jeton expiré · Données gardées en local.":"Connexion Google impossible ("+e.message+").");
   });
 }
 $("gb").onclick=function(){sync(true,false)};
 $("gsy").onclick=function(){sync(true,false)};
 $("go").onclick=function(){
   clearTimeout(GT);GT=null;syncQueued=false;localEditInFlight=false;setPendingSync(false);
-  var p=G.fbSignOut?G.fbSignOut():Promise.resolve();
   try{if(cachedAccessToken&&window.google&&google.accounts)google.accounts.oauth2.revoke(cachedAccessToken)}catch(e){}
-  cachedAccessToken=null;tokenExpiresAt=0;G.user=null;G.email="";G.name="";G.pic="";
+  cachedAccessToken=null;tokenExpiresAt=0;G.email="";G.name="";G.pic="";
   persistAuthState();
-  p.finally(function(){gui();gset("Non connecté. Les données restent sur cet appareil.")});
+  gui();gset("Non connecté. Les données restent sur cet appareil.");
 };
 $("gdel").onclick=function(){
   askConfirm(
@@ -1291,7 +1281,7 @@ function fetchGithubReleaseInfo(repo){
 }
 function applyOtaUpdate(){
   if(window.AndroidOTA&&AndroidOTA.saveFile){
-    var repo=getRepo(),files=["config.js","manifest.webmanifest","version.json","oauth.html","firebase-applet-config.json"];
+    var repo=getRepo(),files=["config.js","manifest.webmanifest","version.json","oauth.html","sw.js"];
     var branches=[pendingTag,otaBranch||"main","main","master"].filter(function(v,i,a){return v&&a.indexOf(v)===i});
     setUpdateButtons(true,"Téléchargement…");
     $("upd").textContent="Téléchargement de la mise à jour depuis GitHub…";
@@ -1355,7 +1345,7 @@ function applyOtaUpdate(){
 $("upgo").onclick=applyOtaUpdate;
 if($("upgo2"))$("upgo2").onclick=applyOtaUpdate;
 function checkUpdates(manual){
-  if(checkingUpdates)return Promise.resolve();
+  if(checkingUpdates||!navigator.onLine)return Promise.resolve();
   var repo=getRepo().replace(/^https?:\/\/github\.com\//i,"").replace(/\.git$/i,"").replace(/\/+$/,"");
   var isNative=!!window.AndroidOTA;
   checkingUpdates=true;
@@ -1441,20 +1431,33 @@ if(window.matchMedia){
 }
 syncAndroidBars();
 
+function onNetworkOnline(){
+  if(!G.email)return;
+  gset("Connexion rétablie · Synchronisation avec Google Drive…");
+  sync(false,true);
+}
+window.addEventListener("online",onNetworkOnline);
+window.addEventListener("offline",function(){
+  if(G.email)gset("Hors ligne · Données enregistrées en local, synchro auto au retour du réseau.");
+});
+
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){
     window.__flushSync();
   }else{
-    if(G.email&&(cachedAccessToken||hasPendingSync()))sync(false,true);
+    if(G.email&&navigator.onLine&&(cachedAccessToken||hasPendingSync()))sync(false,true);
     checkUpdates(false);
   }
 });
 window.addEventListener("pagehide",function(){window.__flushSync()});
-setInterval(function(){if(G.email&&cachedAccessToken&&!document.hidden)sync(false,true)},300000);
+setInterval(function(){if(G.email&&navigator.onLine&&cachedAccessToken&&!document.hidden)sync(false,true)},300000);
 window.addEventListener("load",function(){
+  persist();
   gui();
   if(G.email){
-    if(cachedAccessToken||hasPendingSync()){
+    if(!navigator.onLine){
+      gset("Hors ligne · Connecté : "+G.email+" · Données gardées en local.");
+    }else if(cachedAccessToken||hasPendingSync()){
       gset("Connecté : "+G.email);
       sync(false,true);
     }else{
@@ -1476,7 +1479,14 @@ if("serviceWorker" in navigator&&location.hostname!=="appassets.androidplatform.
     });
   }).catch(function(){});
 }
-render();loadPD();
+hydrateStateFromIdb().then(function(updated){
+  if(updated){
+    $("rate").value=S.rate;$("cur").value=S.cur;$("hd").value=S.hd;
+    tfUI();renderF();
+  }
+  render();
+  loadPD();
+});
 </script>
 </body>
 </html>

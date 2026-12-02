@@ -5,22 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connexion Google — Journal de travail</title>
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;background:#f6f7f9;color:#1b1f24;padding:24px;text-align:center}
-.card{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:20px;max-width:360px;width:100%}
-a{display:inline-block;margin-top:12px;background:#2563eb;color:#fff;text-decoration:none;padding:11px 16px;border-radius:10px;font-weight:600}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#111418;color:#eef1f4;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center}
+  .box{max-width:360px;background:#1b2026;border:1px solid #2c333b;border-radius:14px;padding:20px}
+  a{display:inline-block;margin-top:12px;padding:10px 16px;background:#2563eb;color:#fff;text-decoration:none;border-radius:10px;font-weight:600}
 </style>
 </head>
 <body>
-<div class="card">
-  <h2>Connexion réussie</h2>
-  <p>Retour automatique vers l’application Journal de travail…</p>
-  <a id="ret" href="journaltravail://oauth">Ouvrir l’application</a>
+<div class="box">
+  <h2 style="margin:0 0 8px;font-size:18px">Connexion Google</h2>
+  <p id="msg" style="margin:0;color:#9aa4b0;font-size:14px">Finalisation de la connexion…</p>
+  <a id="lnk" href="journaltravail://oauth">Retourner dans l’application</a>
 </div>
 <script>
 (function(){
-  var target="journaltravail://oauth"+(location.search||"")+(location.hash||"");
-  document.getElementById("ret").href=target;
-  location.replace(target);
+  var hash = location.hash || "";
+  var search = location.search || "";
+  var raw = hash.length > 1 ? hash.slice(1) : (search.length > 1 ? search.slice(1) : "");
+  var params = new URLSearchParams(raw);
+  var token = params.get("access_token");
+  var err = params.get("error");
+  var msg = document.getElementById("msg");
+  var lnk = document.getElementById("lnk");
+
+  function forward(extra){
+    var finalPayload = raw + (extra ? "&" + extra : "");
+    var deep = "journaltravail://oauth#" + finalPayload;
+    lnk.href = deep;
+    msg.textContent = token ? "Connexion réussie ! Retour à l’application…" : "Connexion annulée ou refusée.";
+    location.replace(deep);
+  }
+
+  if (!token) {
+    if (!err) raw = "error=cancelled";
+    forward("");
+    return;
+  }
+
+  fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: "Bearer " + token }
+  })
+  .then(function(r){ return r.ok ? r.json() : null; })
+  .then(function(u){
+    if (!u) { forward(""); return; }
+    var extra = new URLSearchParams();
+    if (u.email) extra.set("email", u.email);
+    if (u.name) extra.set("name", u.name);
+    if (u.picture) extra.set("pic", u.picture);
+    forward(extra.toString());
+  })
+  .catch(function(){ forward(""); });
 })();
 </script>
 </body>
