@@ -367,6 +367,14 @@ public class MainActivity extends Activity {
   }
 
   @Override
+  protected void onPause() {
+    if (webView != null) {
+      webView.evaluateJavascript("window.__flushSync && window.__flushSync()", null);
+    }
+    super.onPause();
+  }
+
+  @Override
   protected void onDestroy() {
     stopAuthServer();
     super.onDestroy();
@@ -408,9 +416,10 @@ public class MainActivity extends Activity {
     authServer = null;
   }
 
-  private String buildAuthHtml(String fbConfigJson, String scopesSpace) {
+  private String buildAuthHtml(String fbConfigJson, String scopesSpace, String loginHint) {
     String cfg = (fbConfigJson != null && !fbConfigJson.isEmpty()) ? fbConfigJson : "{}";
     String scp = scopesSpace != null ? scopesSpace : "";
+    String hint = loginHint != null ? loginHint.trim() : "";
     return "<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>"
       + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
       + "<title>Connexion Google — Journal de travail</title>"
@@ -430,10 +439,12 @@ public class MainActivity extends Activity {
       + "import { getAuth, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';"
       + "const cfg = " + cfg + ";"
       + "const scopes = " + JSONObject.quote(scp) + ".split(/\\\\s+/).filter(Boolean);"
+      + "const hint = " + JSONObject.quote(hint) + ";"
       + "const app = initializeApp(cfg);"
       + "const auth = getAuth(app);"
       + "const provider = new GoogleAuthProvider();"
       + "scopes.forEach(function(s){ provider.addScope(s); });"
+      + "if (hint) provider.setCustomParameters({ login_hint: hint });"
       + "const btn = document.getElementById('go'), msg = document.getElementById('msg'), ret = document.getElementById('ret');"
       + "btn.addEventListener('click', async function(){"
       + "  btn.disabled = true;"
@@ -444,18 +455,30 @@ public class MainActivity extends Activity {
       + "    if (!cred || !cred.accessToken) throw new Error('Jeton Google Drive introuvable');"
       + "    const u = result.user || {};"
       + "    const payload = 'access_token=' + encodeURIComponent(cred.accessToken)"
+      + "      + '&expires_in=3500'"
       + "      + '&email=' + encodeURIComponent(u.email || '')"
       + "      + '&name=' + encodeURIComponent(u.displayName || '')"
       + "      + '&pic=' + encodeURIComponent(u.photoURL || '');"
       + "    msg.textContent = 'Connexion réussie ! Retour vers l’application…';"
       + "    try { await fetch('/token', { method: 'POST', body: payload }); } catch (e) {}"
       + "    const deep = 'journaltravail://oauth#' + payload;"
+      + "    ret.removeAttribute('target');"
+      + "    ret.textContent = 'Retourner à l’application';"
       + "    ret.href = deep;"
       + "    ret.classList.remove('hide');"
       + "    location.replace(deep);"
       + "  } catch (err) {"
       + "    btn.disabled = false;"
-      + "    msg.textContent = 'Erreur : ' + ((err && (err.message || err.code)) || 'connexion annulée');"
+      + "    const code = (err && err.code) || '';"
+      + "    if (code === 'auth/unauthorized-domain') {"
+      + "      msg.innerHTML = 'Domaine <b>localhost</b> non autorisé sur Firebase. Ajoute <b>localhost</b> dans Firebase Console → Authentication → Settings → Domaines autorisés, puis réessaie.';"
+      + "      ret.href = 'https://console.firebase.google.com/project/' + encodeURIComponent(cfg.projectId || '') + '/authentication/settings';"
+      + "      ret.textContent = 'Ouvrir Firebase Console';"
+      + "      ret.target = '_blank';"
+      + "      ret.classList.remove('hide');"
+      + "    } else {"
+      + "      msg.textContent = 'Erreur : ' + ((err && (err.message || code)) || 'connexion annulée');"
+      + "    }"
       + "  }"
       + "});"
       + "</script></body></html>";
@@ -619,14 +642,39 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface
+    public void saveAuth(String json) {
+      getSharedPreferences("jt_auth", MODE_PRIVATE).edit().putString("state", json != null ? json : "").apply();
+    }
+
+    @JavascriptInterface
+    public String getSavedAuth() {
+      return getSharedPreferences("jt_auth", MODE_PRIVATE).getString("state", "");
+    }
+
+    @JavascriptInterface
+    public void clearSavedAuth() {
+      getSharedPreferences("jt_auth", MODE_PRIVATE).edit().remove("state").apply();
+    }
+
+    @JavascriptInterface
     public void startGoogleAuth(String fbConfigJson, String scopesSpace) {
+      startGoogleAuth(fbConfigJson, scopesSpace, "");
+    }
+
+    @JavascriptInterface
+    public void startGoogleAuth(String fbConfigJson, String scopesSpace, String loginHint) {
       stopAuthServer();
       authDelivered = false;
       awaitingExternalAuth = true;
-      final String html = buildAuthHtml(fbConfigJson, scopesSpace);
+      final String html = buildAuthHtml(fbConfigJson, scopesSpace, loginHint);
       new Thread(() -> {
         try {
-          ServerSocket ss = new ServerSocket(0);
+          ServerSocket ss;
+          try {
+            ss = new ServerSocket(49215);
+          } catch (Exception busy) {
+            ss = new ServerSocket(0);
+          }
           ss.setSoTimeout(300000);
           authServer = ss;
           int port = ss.getLocalPort();
