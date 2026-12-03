@@ -20,7 +20,7 @@ const EXPENSE_CATEGORIES = [
   'Autre'
 ];
 
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.use((req, res, next) => {
   const blocked = ['/server.js', '/package.json', '/package-lock.json', '/bun.lock'];
@@ -52,13 +52,14 @@ app.post('/api/analyze-finance', async (req, res) => {
     });
   }
 
-  const { imageBase64, mimeType, textContent, mode, currentDate, items } = req.body || {};
-  const hasImage = typeof imageBase64 === 'string' && imageBase64.trim().length > 0;
+  const { fileBase64, imageBase64, mimeType, textContent, mode, currentDate, items } = req.body || {};
+  const rawMedia = (typeof fileBase64 === 'string' && fileBase64.trim()) ? fileBase64 : imageBase64;
+  const hasMedia = typeof rawMedia === 'string' && rawMedia.trim().length > 0;
   const hasText = typeof textContent === 'string' && textContent.trim().length > 0;
   const hasItems = mode === 'organize' && Array.isArray(items) && items.length > 0;
 
-  if (!hasImage && !hasText && !hasItems) {
-    return res.status(400).json({ error: 'Aucune image, texte ou opération fourni pour analyse.' });
+  if (!hasMedia && !hasText && !hasItems) {
+    return res.status(400).json({ error: 'Aucun document, image, texte ou opération fourni pour analyse.' });
   }
 
   try {
@@ -156,16 +157,16 @@ app.post('/api/analyze-finance', async (req, res) => {
       : new Date().toISOString().slice(0, 10);
 
     const prompt = [
-      "Tu es un assistant comptable précis spécialisé dans l'analyse de relevés bancaires (captures d'écran de journée ou semaine, texte/CSV/OFX), de reçus/factures/billets Interac, de CHÈQUES et de DÉPÔTS DE PAIE / TALONS DE PAIE.",
+      "Tu es un assistant comptable précis spécialisé dans l'analyse de relevés bancaires (PDF multi-pages, captures d'écran de journée/semaine, texte/CSV/OFX), de reçus/factures/billets Interac, de CHÈQUES et de FICHES / DÉPÔTS DE PAIE (PDF ou image).",
       `Date de référence actuelle : ${refDate}. Mode demandé : ${mode || 'auto'}.`,
       "Règles strictes :",
-      "1. Si mode === 'income' OU si le document est un CHÈQUE ou un DÉPÔT DE PAIE / TALON DE PAIE : force TOUJOURS type = 'r' et category = 'Revenu'.",
+      "1. Si mode === 'income' OU si le document (image ou PDF) est un CHÈQUE, une FICHE DE PAIE, un TALON DE PAIE ou un AVIS DE DÉPÔT DIRECT : force TOUJOURS type = 'r' et category = 'Revenu' (docType = 'cheque' ou 'pay_deposit').",
       "   - Sur un CHÈQUE : extrais le montant total du chèque (en chiffres ou en lettres), la date du chèque et le nom de l'émetteur (ex: 'Chèque — Nom').",
-      "   - Sur un DÉPÔT DE PAIE / TALON DE PAIE / AVIS DE DÉPÔT DIRECT : extrais STRICTEMENT le montant NET versé/déposé ('Salaire net', 'Paie nette', 'Net à payer', 'Net Pay', 'Dépôt direct', 'Montant déposé'), jamais le salaire brut ni les déductions d'impôt, avec la date de paie et le nom de l'employeur (ex: 'Dépôt de paie — Employeur').",
+      "   - Sur une FICHE / TALON DE PAIE / AVIS DE DÉPÔT DIRECT (PDF ou photo) : extrais STRICTEMENT le montant NET versé/déposé ('Salaire net', 'Paie nette', 'Net à payer', 'Net Pay', 'Dépôt direct', 'Montant déposé'), jamais le salaire brut ni les déductions d'impôt/RRQ/AE, avec la date de paie et le nom de l'employeur (ex: 'Dépôt de paie — Employeur').",
       "2. Si c'est un REÇU de caisse, facture ou RELEVÉ DE TRANSACTION Interac/Carte d'un achat (ex: restaurant, café, dépanneur, épicerie, station-service) : retourne UNE transaction (docType = 'receipt') avec le TOTAL payé (ex: TOTAL CAD $, DÉBIT $, ACHAT), la DATE indiquée et le nom du commerçant en haut du reçu (ignore les publicités ou promotions imprimées en bas du reçu). Ne retourne JAMAIS un tableau vide si un montant et un commerçant sont lisibles.",
-      "3. Si c'est une CAPTURE D'ÉCRAN bancaire ou un RELEVÉ BANCAIRE multi-lignes (jour, semaine ou mois), extrais CHAQUE ligne de transaction visible (docType = 'statement') sans inclure les lignes de solde/en-tête.",
+      "3. Si c'est un RELEVÉ BANCAIRE PDF (même sur plusieurs pages) ou une CAPTURE D'ÉCRAN bancaire (jour, semaine ou mois), extrais CHAQUE ligne de transaction visible sur toutes les pages (docType = 'statement') sans inclure les lignes d'en-tête, de solde initial/final ni de solde courant.",
       "4. Format de date : strictement YYYY-MM-DD. Si l'année est absente, déduis l'année cohérente par rapport à la date de référence.",
-      "5. type : 'd' pour dépense/débit/achat/retrait, 'r' pour revenu/chèque reçu/dépôt de paie/virement reçu/remboursement.",
+      "5. type : 'd' pour dépense/débit/achat/retrait, 'r' pour revenu/chèque reçu/fiche de paie/dépôt de paie/virement reçu/remboursement.",
       "6. amount : nombre positif décimal (> 0) sans symbole monétaire ni signe négatif.",
       "7. category : pour type 'r', utilise 'Revenu'. Pour type 'd', choisis STRICTEMENT l'une de ces catégories : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Utilise 'Restaurant' pour restaurants, cafés, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash, etc.). Utilise 'Alimentation' pour les épiceries, supermarchés et dépanneurs (IGA, Metro, Maxi, Provigo, Super C, Costco, Adonis, Dépanneur, etc.).",
       "8. label : nom court et propre du commerçant, employeur, émetteur ou libellé (max 80 caractères).",
@@ -173,10 +174,13 @@ app.post('/api/analyze-finance', async (req, res) => {
     ].join('\n');
 
     const parts = [{ text: prompt }];
-    if (hasImage) {
-      const cleanB64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
-      const safeMime = /^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i.test(String(mimeType || ''))
-        ? String(mimeType).toLowerCase()
+    if (hasMedia) {
+      const dataUrlMatch = rawMedia.match(/^data:([^;]+);base64,/i);
+      const inferredMime = dataUrlMatch ? dataUrlMatch[1] : '';
+      const cleanB64 = rawMedia.replace(/^data:[^;]+;base64,/i, '');
+      const candMime = String(mimeType || inferredMime || 'image/jpeg').toLowerCase();
+      const safeMime = /^(application\/pdf|image\/(jpeg|jpg|png|webp|gif|heic|heif))$/i.test(candMime)
+        ? (candMime === 'image/jpg' ? 'image/jpeg' : candMime)
         : 'image/jpeg';
       parts.push({ inlineData: { data: cleanB64, mimeType: safeMime } });
     }

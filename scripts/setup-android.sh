@@ -310,26 +310,64 @@ public class MainActivity extends Activity {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         fileCallback = cb;
 
-        Intent camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        String[] acceptTypes = (params != null) ? params.getAcceptTypes() : null;
+        boolean wantsImageOnly = true;
+        boolean allowsImage = false;
+        java.util.ArrayList<String> mimes = new java.util.ArrayList<>();
+        if (acceptTypes != null && acceptTypes.length > 0) {
+          for (String t : acceptTypes) {
+            if (t == null) continue;
+            String s = t.trim().toLowerCase();
+            if (s.isEmpty()) continue;
+            if (s.startsWith("image/")) {
+              allowsImage = true;
+              if (!mimes.contains(s)) mimes.add(s);
+            } else {
+              wantsImageOnly = false;
+              if (s.equals(".pdf") || s.equals("application/pdf")) {
+                if (!mimes.contains("application/pdf")) mimes.add("application/pdf");
+              } else if (s.equals(".json") || s.equals("application/json")) {
+                if (!mimes.contains("application/json")) mimes.add("application/json");
+              } else if (s.equals(".csv") || s.equals("text/csv")) {
+                if (!mimes.contains("text/csv")) mimes.add("text/csv");
+                if (!mimes.contains("text/comma-separated-values")) mimes.add("text/comma-separated-values");
+              } else if (s.contains("/")) {
+                if (!mimes.contains(s)) mimes.add(s);
+              } else {
+                if (!mimes.contains("*/*")) mimes.add("*/*");
+              }
+            }
+          }
+        } else {
+          allowsImage = true;
+        }
+
+        Intent camIntent = null;
         cameraUri = null;
-        try {
-          cleanTempPhotos();
-          File img = File.createTempFile("photo_", ".jpg", getCacheDir());
-          cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", img);
-          camIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
-          camIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        } catch (Exception e) {
-          camIntent = null;
+        if (allowsImage) {
+          camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+          try {
+            cleanTempPhotos();
+            File img = File.createTempFile("photo_", ".jpg", getCacheDir());
+            cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", img);
+            camIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+            camIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+          } catch (Exception e) {
+            camIntent = null;
+          }
         }
 
         Intent pickIntent = new Intent(Intent.ACTION_GET_CONTENT);
         pickIntent.addCategory(Intent.CATEGORY_OPENABLE);
-        pickIntent.setType("image/*");
+        pickIntent.setType(wantsImageOnly ? "image/*" : "*/*");
+        if (!wantsImageOnly && !mimes.isEmpty() && !mimes.contains("*/*")) {
+          pickIntent.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
+        }
         if (params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
           pickIntent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         }
 
-        Intent chooser = Intent.createChooser(pickIntent, "Sélectionner une image");
+        Intent chooser = Intent.createChooser(pickIntent, wantsImageOnly ? "Sélectionner une image" : "Sélectionner un document ou une image");
         if (camIntent != null) {
           chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camIntent});
         }

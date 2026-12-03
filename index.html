@@ -252,6 +252,11 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
   border-radius:11px;padding:10px;margin:10px 0;flex-wrap:wrap;
 }
 .impprev img{max-width:140px;max-height:150px;object-fit:contain;border-radius:8px;border:1px solid var(--bd);cursor:pointer;background:var(--card)}
+.imppdf{
+  display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;
+  border:1px solid var(--bd);background:var(--card);font-size:13px;font-weight:600;
+  max-width:210px;word-break:break-word;
+}
 .imp-item{
   border:1px solid var(--bd);border-radius:11px;padding:10px;margin-bottom:8px;background:var(--bg2);
 }
@@ -351,8 +356,8 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
         </div>
         <div class="actbar">
           <button class="pri" id="qadd" style="margin:0">+ Opération</button>
-          <button class="sec" id="qincphoto" style="margin:0;border-color:var(--ac);color:var(--ac)">📷 Photo chèque / reçu</button>
-          <button class="sec" id="qimp" style="margin:0">Importer relevé / capture</button>
+          <button class="sec" id="qincphoto" style="margin:0;border-color:var(--ac);color:var(--ac)">📷 Photo / PDF reçu</button>
+          <button class="sec" id="qimp" style="margin:0">Importer relevé / PDF</button>
           <button class="sec" id="gadd" style="margin:0">+ Objectif d’épargne</button>
         </div>
       </div>
@@ -576,10 +581,10 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
 
 <dialog id="impd" class="wide-dlg">
   <div class="hd" style="margin-bottom:6px">
-    <h3 id="imptitle" style="margin:0">Photo Gemini, relevé, chèque ou reçu</h3>
+    <h3 id="imptitle" style="margin:0">Photo / PDF Gemini, relevé, chèque ou paie</h3>
     <button type="button" class="mini-x" id="impx" aria-label="Fermer">×</button>
   </div>
-  <p id="impdesc" class="mu" style="margin:0 0 8px">Prends ou envoie une photo d’un chèque, dépôt de paie ou reçu : Gemini organise automatiquement la dépense par catégorie ou l’ajoute aux revenus.</p>
+  <p id="impdesc" class="mu" style="margin:0 0 8px">Prends ou envoie une photo ou un PDF (relevé bancaire, fiche de paie, chèque ou reçu) : Gemini organise automatiquement les dépenses par catégorie et ajoute les revenus.</p>
 
   <div class="srcgrid">
     <button type="button" class="srcbtn ai" id="impbtn_autocam">
@@ -587,16 +592,16 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
       <span>Caméra : dépense classée ou revenu ajouté</span>
     </button>
     <button type="button" class="srcbtn ai" id="impbtn_autogal">
-      <b>🖼️ Envoyer photo (Gemini Auto)</b>
-      <span>Chèque, paie ou reçu depuis la galerie</span>
+      <b>🖼️ Photo ou PDF (Gemini Auto)</b>
+      <span>Chèque, fiche de paie, reçu ou relevé PDF</span>
     </button>
     <button type="button" class="srcbtn inc" id="impbtn_inccam">
       <b>💵 Chèque (Revenu auto)</b>
       <span>Caméra : ajout direct aux revenus</span>
     </button>
     <button type="button" class="srcbtn inc" id="impbtn_incgal">
-      <b>🏦 Dépôt de paie (photo)</b>
-      <span>Envoyer photo ou capture de paie</span>
+      <b>🏦 Fiche / dépôt de paie (Photo / PDF)</b>
+      <span>Envoyer PDF, photo ou capture de paie</span>
     </button>
     <button type="button" class="srcbtn" id="impbtn_cam">
       <b>📷 Photo d’un reçu</b>
@@ -607,8 +612,8 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
       <span>Capture du jour ou de la semaine</span>
     </button>
     <button type="button" class="srcbtn" id="impbtn_file">
-      <b>📄 Relevé (CSV / OFX / TXT)</b>
-      <span>Fichier exporté de la banque</span>
+      <b>📄 Relevé (PDF / CSV / OFX / TXT)</b>
+      <span>Relevé bancaire PDF ou fichier exporté</span>
     </button>
     <button type="button" class="srcbtn" id="impbtn_gal">
       <b>🧾 Reçu depuis la galerie</b>
@@ -616,10 +621,10 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
     </button>
   </div>
   <input type="file" id="autocam" accept="image/*" capture="environment" class="hide">
-  <input type="file" id="autogal" accept="image/*" class="hide">
+  <input type="file" id="autogal" accept="image/*,application/pdf,.pdf" class="hide">
   <input type="file" id="inccam" accept="image/*" capture="environment" class="hide">
-  <input type="file" id="incgal" accept="image/*" class="hide">
-  <input type="file" id="bf" accept=".csv,.tsv,.ofx,.qfx,.txt,text/csv,text/plain" class="hide">
+  <input type="file" id="incgal" accept="image/*,application/pdf,.pdf" class="hide">
+  <input type="file" id="bf" accept=".pdf,application/pdf,.csv,.tsv,.ofx,.qfx,.txt,text/csv,text/plain" class="hide">
   <input type="file" id="bsf" accept="image/*" class="hide">
   <input type="file" id="rcam" accept="image/*" capture="environment" class="hide">
   <input type="file" id="rgal" accept="image/*" class="hide">
@@ -635,10 +640,11 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
 
   <div id="impprev" class="impprev hide">
     <img id="impimg" alt="Aperçu du document">
+    <div id="imppdf" class="imppdf hide"></div>
     <div style="flex:1;min-width:180px">
       <b style="display:block;font-size:13px;margin-bottom:4px">Aperçu du document</b>
       <span class="mu" id="impimgnote" style="display:block;font-size:12px">Touche l’image pour l’agrandir et vérifier les montants.</span>
-      <label class="imp-chk" style="margin-top:8px;font-weight:500">
+      <label class="imp-chk" id="impattachwrap" style="margin-top:8px;font-weight:500">
         <input type="checkbox" id="impattach" checked>
         <span>Joindre cette photo comme preuve aux opérations importées</span>
       </label>
@@ -1374,8 +1380,8 @@ $("gadd2").onclick=function(){openG(null)};
 $("fp").onclick=function(){fcur=new Date(fcur.getFullYear(),fcur.getMonth()-1,1);renderF()};
 $("fn").onclick=function(){fcur=new Date(fcur.getFullYear(),fcur.getMonth()+1,1);renderF()};
 
-/* === Import Relevé Bancaire (CSV/OFX/Texte), Capture d'écran & Photo de Reçu === */
-var impRows=[],impImgData="",impLastMode="statement",tessPromise=null;
+/* === Import Relevé Bancaire (PDF/CSV/OFX/Texte), Capture d'écran & Photo de Reçu === */
+var impRows=[],impImgData="",impPdfFile=null,impLastMode="statement",tessPromise=null,pdfPromise=null;
 var MON_MAP={
   janv:1,jan:1,fév:2,fev:2,feb:2,mars:3,mar:3,avr:4,apr:4,mai:5,may:5,juin:6,jun:6,
   juil:7,jul:7,août:8,aout:8,aug:8,sept:9,sep:9,oct:10,nov:11,déc:12,dec:12
@@ -1661,7 +1667,7 @@ function renderImpRows(){
   var box=$("implist"),wrap=$("imprev");
   box.textContent="";
   var selected=impRows.filter(function(r){return r.keep&&r.amount>0}).length;
-  wrap.classList.toggle("hide",!impRows.length&&!impImgData);
+  wrap.classList.toggle("hide",!impRows.length&&!impImgData&&!impPdfFile);
   $("impcnt").textContent=impRows.length+" ligne(s) · "+selected+" sélectionnée(s)";
   $("impapply").textContent="Importer "+selected+" opération(s) dans Finances";
   $("impapply").disabled=selected===0;
@@ -1732,6 +1738,9 @@ function canUseServerAnalyze(){
   if(h==="appassets.androidplatform.net"||h.endsWith(".github.io")||location.protocol==="file:")return false;
   return true;
 }
+function isPdfFile(f){
+  return Boolean(f&&(f.type==="application/pdf"||/\.pdf$/i.test(f.name||"")));
+}
 function loadTesseract(){
   if(window.Tesseract)return Promise.resolve(window.Tesseract);
   if(tessPromise)return tessPromise;
@@ -1743,6 +1752,66 @@ function loadTesseract(){
     document.head.appendChild(s);
   });
   return tessPromise;
+}
+function loadPdfJs(){
+  if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+  if(pdfPromise)return pdfPromise;
+  pdfPromise=new Promise(function(res,rej){
+    var s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+    s.onload=function(){
+      if(window.pdfjsLib){
+        try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"}catch(e){}
+        res(window.pdfjsLib);
+      }else rej(new Error("Lecteur PDF indisponible"));
+    };
+    s.onerror=function(){pdfPromise=null;rej(new Error("Impossible de charger le lecteur PDF hors ligne"))};
+    document.head.appendChild(s);
+  });
+  return pdfPromise;
+}
+function extractPdfLocal(file){
+  return Promise.all([loadPdfJs(),file.arrayBuffer()]).then(function(res){
+    var pdfjs=res[0],bytes=new Uint8Array(res[1]);
+    var task=pdfjs.getDocument({data:bytes,disableWorker:false});
+    return task.promise.catch(function(){
+      return pdfjs.getDocument({data:bytes,disableWorker:true}).promise;
+    }).then(function(doc){
+      var total=Math.min(doc.numPages||1,25),allLines=[];
+      function readPage(num){
+        if(num>total)return Promise.resolve();
+        return doc.getPage(num).then(function(page){
+          return page.getTextContent().then(function(tc){
+            var rows={};
+            (tc.items||[]).forEach(function(it){
+              var txt=String(it.str||"").trim();
+              if(!txt)return;
+              var y=Math.round(((it.transform&&it.transform[5])||0)/4)*4;
+              var x=(it.transform&&it.transform[4])||0;
+              if(!rows[y])rows[y]=[];
+              rows[y].push({x:x,txt:txt});
+            });
+            Object.keys(rows).map(Number).sort(function(a,b){return b-a}).forEach(function(y){
+              var line=rows[y].sort(function(a,b){return a.x-b.x}).map(function(o){return o.txt}).join(" ").replace(/\s+/g," ").trim();
+              if(line)allLines.push(line);
+            });
+          });
+        }).then(function(){return readPage(num+1)});
+      }
+      return readPage(1).then(function(){
+        var text=allLines.join("\n").trim();
+        if(text.length>=25)return{text:text,pageImage:"",pages:doc.numPages};
+        return doc.getPage(1).then(function(page){
+          var vp0=page.getViewport({scale:1}),sc=Math.min(2.2,1700/Math.max(vp0.width,vp0.height,1));
+          var vp=page.getViewport({scale:sc}),c=document.createElement("canvas");
+          c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
+          return page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise.then(function(){
+            return{text:"",pageImage:c.toDataURL("image/jpeg",0.88),pages:doc.numPages};
+          });
+        }).catch(function(){return{text:"",pageImage:"",pages:doc.numPages}});
+      });
+    });
+  });
 }
 var lastAutoTx=null;
 function normalizeScannedItems(items,forceIncome){
@@ -1834,12 +1903,126 @@ function runLocalOcr(dataUrl,modeHint,prefixMsg){
     else setImpRows([],false);
   });
 }
-function analyzeImageImport(file,modeHint){
+function runLocalPdfFallback(file,modeHint,prefixMsg){
+  $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Extraction locale du PDF en cours…";
+  $("imploc").classList.add("hide");
+  return extractPdfLocal(file).then(function(pdfRes){
+    if(pdfRes.text){
+      var items=parseFreeTextFinance(pdfRes.text,modeHint,fk(new Date()));
+      if(items.length){
+        var guessedDoc=(items.length===1&&items[0].type==="r")?"pay_deposit":(items.length===1?"receipt":"statement");
+        var okMsg=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale du PDF : classé et ajouté automatiquement.";
+        if(autoApplyScannedTxs(items,modeHint,guessedDoc,okMsg))return;
+        $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+items.length+" opération(s) extraite(s) du PDF (« "+file.name+" »). Vérifie les catégories.";
+        setImpRows(items,false);
+        return;
+      }
+    }
+    if(pdfRes.pageImage){
+      impImgData=pdfRes.pageImage;
+      return runLocalOcr(pdfRes.pageImage,modeHint,(prefixMsg?prefixMsg+" · ":"")+"PDF scanné");
+    }
+    $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Aucune ligne reconnue automatiquement dans ce PDF. Ajoute une ligne manuellement si besoin.";
+    setImpRows(modeHint==="income"?[{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Fiche de paie"}]:[],false);
+  }).catch(function(err){
+    $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture PDF locale impossible ("+(err&&err.message?err.message:"hors ligne")+").";
+    setImpRows(modeHint==="income"?[{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Fiche de paie"}]:[],false);
+  });
+}
+function analyzePdfImport(file,modeHint){
   if(!file)return;
+  if(file.size>16*1024*1024){
+    $("impst").textContent="Ce fichier PDF dépasse 16 Mo. Choisis un relevé PDF plus léger.";
+    return;
+  }
   impLastMode=modeHint;
   lastAutoTx=null;
+  impImgData="";
+  impPdfFile=file;
   $("impauto").classList.add("hide");
   $("imploc").classList.add("hide");
+  $("impimg").classList.add("hide");
+  $("impimg").src="";
+  $("imppdf").textContent="📄 "+file.name+" ("+Math.max(1,Math.round(file.size/1024))+" Ko)";
+  $("imppdf").classList.remove("hide");
+  $("impimgnote").textContent="Document PDF prêt pour l’analyse Gemini (relevé bancaire ou fiche de paie).";
+  $("impattach").checked=false;
+  $("impattachwrap").classList.add("hide");
+  $("impprev").classList.remove("hide");
+  $("imprev").classList.remove("hide");
+
+  if(!canUseServerAnalyze()){
+    if(!navigator.onLine){
+      $("impst").textContent="Mode hors ligne : la lecture PDF nécessite Gemini ou le lecteur PDF en ligne.";
+      setImpRows(modeHint==="income"?[{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Fiche de paie"}]:[],false);
+      return;
+    }
+    return runLocalPdfFallback(file,modeHint);
+  }
+
+  $("impst").textContent="Lecture du PDF (« "+file.name+" »)…";
+  var rd=new FileReader();
+  rd.onerror=function(){$("impst").textContent="Impossible de lire ce fichier PDF."};
+  rd.onload=function(){
+    var dataUrl=String(rd.result||"");
+    if(!dataUrl){$("impst").textContent="Fichier PDF vide ou illisible.";return}
+    $("impst").textContent=modeHint==="income"
+      ?"Analyse Gemini de la fiche de paie PDF en cours…"
+      :(modeHint==="auto"?"Analyse Gemini du PDF en cours (relevé ou fiche de paie)…":"Analyse Gemini du relevé bancaire PDF en cours…");
+    fetch("/api/analyze-finance",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        fileBase64:dataUrl,
+        mimeType:"application/pdf",
+        mode:modeHint,
+        currentDate:fk(new Date())
+      })
+    }).then(function(r){
+      return r.json().catch(function(){return{}}).then(function(body){return{status:r.status,ok:r.ok,body:body}});
+    }).then(function(res){
+      if(res.ok){
+        var txs=(res.body&&res.body.transactions)||[];
+        var docType=(res.body&&res.body.docType)||"";
+        var summary=(res.body&&res.body.summary)||"";
+        if(!txs.length){
+          if(navigator.onLine)return runLocalPdfFallback(file,modeHint,"Gemini n’a détecté aucune ligne");
+          $("impst").textContent="Aucune opération détectée dans ce PDF.";
+          setImpRows([],false);
+          return;
+        }
+        if(autoApplyScannedTxs(txs,modeHint,docType,summary))return;
+        $("impst").textContent=(summary?summary+" · ":"")+txs.length+" opération(s) détectée(s) dans le PDF.";
+        setImpRows(txs,false);
+      }else if(res.status===404||res.status===405){
+        return runLocalPdfFallback(file,modeHint);
+      }else{
+        var msg=(res.body&&res.body.error)||("Erreur serveur HTTP "+res.status);
+        var shortErr=/high demand|UNAVAILABLE|overloaded/i.test(msg)?"Gemini temporairement surchargé":msg;
+        if(navigator.onLine)return runLocalPdfFallback(file,modeHint,shortErr);
+        $("impst").textContent=shortErr;
+        setImpRows([],false);
+      }
+    }).catch(function(){
+      if(navigator.onLine)return runLocalPdfFallback(file,modeHint,"Serveur Gemini injoignable");
+      $("impst").textContent="Serveur d’analyse injoignable hors ligne.";
+      setImpRows([],false);
+    });
+  };
+  rd.readAsDataURL(file);
+}
+function analyzeImageImport(file,modeHint){
+  if(!file)return;
+  if(isPdfFile(file)){return analyzePdfImport(file,modeHint)}
+  impLastMode=modeHint;
+  lastAutoTx=null;
+  impPdfFile=null;
+  $("impauto").classList.add("hide");
+  $("imploc").classList.add("hide");
+  $("imppdf").classList.add("hide");
+  $("impimg").classList.remove("hide");
+  $("impattachwrap").classList.remove("hide");
+  $("impimgnote").textContent="Touche l’image pour l’agrandir et vérifier les montants.";
   $("impst").textContent="Préparation de l’image…";
   shrink(file,1800).then(function(dataUrl){
     if(!dataUrl){$("impst").textContent="Impossible de lire cette image.";return}
@@ -1985,21 +2168,24 @@ function organizeExpensesWithGemini(){
   });
 }
 function openImportModal(mode){
-  impRows=[];impImgData="";lastAutoTx=null;
+  impRows=[];impImgData="";impPdfFile=null;lastAutoTx=null;
   var m=(mode===true)?"income":(mode==="auto"?"auto":"statement");
   impLastMode=m;
   $("impprev").classList.add("hide");
+  $("imppdf").classList.add("hide");
+  $("impimg").classList.remove("hide");
+  $("impattachwrap").classList.remove("hide");
   $("imprev").classList.add("hide");
   $("impauto").classList.add("hide");
   $("imploc").classList.add("hide");
   $("imptitle").textContent=m==="auto"
-    ?"Photo Chèque, Paie ou Reçu (Gemini)"
-    :(m==="income"?"Photo d’un chèque ou dépôt de paie":"Photo Gemini, relevé, chèque ou reçu");
+    ?"Photo / PDF Chèque, Paie ou Reçu (Gemini)"
+    :(m==="income"?"Photo / PDF d’un chèque ou fiche de paie":"Photo / PDF Gemini, relevé, chèque ou reçu");
   $("impst").textContent=m==="auto"
-    ?"Prends ou envoie une photo de chèque, dépôt de paie ou reçu : Gemini classe la dépense ou l’ajoute aux revenus automatiquement."
+    ?"Prends ou envoie une photo ou un PDF (chèque, fiche de paie, reçu ou relevé) : Gemini classe les dépenses ou ajoute les revenus automatiquement."
     :(m==="income"
-      ?"Prends en photo un chèque ou envoie la photo de ton dépôt de paie : il sera ajouté automatiquement aux revenus."
-      :"Choisis une photo (chèque, paie, reçu, capture) ou un relevé bancaire (CSV/OFX/texte).");
+      ?"Prends en photo un chèque ou envoie la photo / le PDF de ta fiche de paie : il sera ajouté automatiquement aux revenus."
+      :"Choisis un PDF (relevé bancaire ou fiche de paie), une photo (chèque, reçu, capture) ou un fichier CSV/OFX/texte.");
   $("btxt").value="";
   $("impd").showModal();
 }
@@ -2022,7 +2208,10 @@ $("impbtn_shot").onclick=function(){$("bsf").click()};
 $("impbtn_cam").onclick=function(){$("rcam").click()};
 $("impbtn_gal").onclick=function(){$("rgal").click()};
 $("impimg").onclick=function(){if(impImgData)openPhotoViewer({u:impImgData},false)};
-$("imploc").onclick=function(){if(impImgData)runLocalOcr(impImgData,impLastMode)};
+$("imploc").onclick=function(){
+  if(impPdfFile)runLocalPdfFallback(impPdfFile,impLastMode);
+  else if(impImgData)runLocalOcr(impImgData,impLastMode);
+};
 $("impaddrow").onclick=function(){
   var isInc=impLastMode==="income";
   impRows.push({keep:true,date:fk(new Date()),type:isInc?"r":"d",amount:0,category:isInc?"Revenu":"Restaurant",label:""});
@@ -2031,8 +2220,9 @@ $("impaddrow").onclick=function(){
 
 $("bf").onchange=function(e){
   var f=e.target.files[0];e.target.value="";if(!f)return;
+  if(isPdfFile(f)){return analyzePdfImport(f,"statement")}
   impLastMode="statement";$("impauto").classList.add("hide");
-  impImgData="";$("impprev").classList.add("hide");$("imploc").classList.add("hide");
+  impImgData="";impPdfFile=null;$("impprev").classList.add("hide");$("imploc").classList.add("hide");
   var rd=new FileReader();
   rd.onload=function(){
     var txt=String(rd.result||""),low=(f.name||"").toLowerCase();
@@ -2048,7 +2238,7 @@ $("bf").onchange=function(e){
 $("btxtgo").onclick=function(){
   var txt=$("btxt").value.trim();if(!txt)return;
   impLastMode="statement";$("impauto").classList.add("hide");
-  impImgData="";$("impprev").classList.add("hide");$("imploc").classList.add("hide");
+  impImgData="";impPdfFile=null;$("impprev").classList.add("hide");$("imploc").classList.add("hide");
   var items=/<STMTTRN>/i.test(txt)?parseOfxStatement(txt):((/[;\t]/.test(txt)&&txt.split("\n").length>1)?parseDelimitedStatement(txt):parseFreeTextFinance(txt,"statement",fk(new Date())));
   if(!items.length)items=parseDelimitedStatement(txt);
   $("impst").textContent=items.length?items.length+" opération(s) extraite(s) du texte collé.":"Aucune transaction reconnue dans ce texte.";
