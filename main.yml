@@ -1,0 +1,211 @@
+name: Build APK, Release & GitHub Pages OTA
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numéro de version (ex. v1.2.0)"
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "release-and-pages"
+  cancel-in-progress: false
+
+jobs:
+  build_and_release:
+    runs-on: ubuntu-latest
+    outputs:
+      version_tag: ${{ steps.meta.outputs.tag }}
+      pages_enabled: ${{ steps.check_pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: current
+
+      - name: Préparer version et métadonnées
+        id: meta
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            TAG="${{ inputs.version }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            BASE_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).version.split('.').slice(0,2).join('.'))}catch{console.log('1.2')}")
+            TAG="v${BASE_VER}.${{ github.run_number }}"
+          fi
+          CLEAN_VER="${TAG#v}"
+          BUILD_NUM=$((10#${{ github.run_number }}))
+          if [ "$BUILD_NUM" -lt 1 ]; then BUILD_NUM=1; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "clean_ver=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "build_num=$BUILD_NUM" >> "$GITHUB_OUTPUT"
+
+          node -e "
+            const fs = require('fs');
+            let data = {};
+            try { data = JSON.parse(fs.readFileSync('version.json', 'utf8')); } catch {}
+            data.version = '$CLEAN_VER';
+            data.build = Number('$BUILD_NUM') || 1;
+            data.repo = '${{ github.repository }}';
+            data.updatedAt = new Date().toISOString();
+            fs.writeFileSync('version.json', JSON.stringify(data, null, 2) + '\n');
+            let cfg = fs.readFileSync('config.js', 'utf8');
+            cfg = cfg.replace(/window\.GITHUB_REPO\s*=\s*["'][^"']*["'];?/, 'window.GITHUB_REPO = "' + '${{ github.repository }}' + '";');
+            fs.writeFileSync('config.js', cfg);
+          "
+
+      - name: Restaurer la clé de signature Android
+        uses: actions/cache@v5
+        with:
+          path: android/app/release.keystore
+          key: android-release-keystore-v2-${{ github.repository }}
+
+      - name: Configurer la signature Android & Asset Links
+        id: sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          REPO="${GITHUB_REPOSITORY#*/}"
+          OWNER="${GITHUB_REPOSITORY%%/*}"
+          SLUG=$(echo "$OWNER" | tr 'A-Z' 'a-z' | tr -dc 'a-z0-9')
+          case "$REPO" in
+            *.github.io) URL="https://$(echo "$REPO" | tr 'A-Z' 'a-z')/" ;;
+            *) URL="https://${SLUG}.github.io/${REPO}/" ;;
+          esac
+          PKG="app.journal.mobile.${SLUG}"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "pkg=$PKG" >> "$GITHUB_OUTPUT"
+
+          mkdir -p android/app
+          KS_PASS="${KEYSTORE_PASS:-journaltravail2025}"
+          K_ALIAS="${KEY_ALIAS:-journal}"
+          K_PASS="${KEY_PASS:-journaltravail2025}"
+          echo "ks_pass=$KS_PASS" >> "$GITHUB_OUTPUT"
+          echo "k_alias=$K_ALIAS" >> "$GITHUB_OUTPUT"
+          echo "k_pass=$K_PASS" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+          elif [ ! -f android/app/release.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore android/app/release.keystore \
+              -storepass "$KS_PASS" \
+              -alias "$K_ALIAS" \
+              -keypass "$K_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Journal de travail, OU=Mobile, O=${OWNER}, L=QC, ST=QC, C=CA"
+          fi
+
+          SHA256=$(keytool -list -v -keystore android/app/release.keystore -storepass "$KS_PASS" -alias "$K_ALIAS" \
+            | grep -E "SHA256:|SHA-256:" | head -n1 | sed -E 's/.*SHA-?256:\s*//' | tr -d ' \r\n')
+          mkdir -p .well-known
+          touch .nojekyll
+          node -e "
+            const fs = require('fs');
+            const fp = '$SHA256';
+            let arr = [];
+            try { arr = JSON.parse(fs.readFileSync('.well-known/assetlinks.json', 'utf8')); } catch {}
+            if (!Array.isArray(arr) || !arr.length) {
+              arr = [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: '$PKG', sha256_cert_fingerprints: [] } }];
+            }
+            arr[0].target.package_name = '$PKG';
+            const set = new Set(arr[0].target.sha256_cert_fingerprints || []);
+            if (fp) set.add(fp);
+            arr[0].target.sha256_cert_fingerprints = Array.from(set);
+            fs.writeFileSync('.well-known/assetlinks.json', JSON.stringify(arr, null, 2) + '\n');
+          "
+
+      - name: Créer l'application Android native autonome (WebView + OTA)
+        env:
+          PKG: ${{ steps.sign.outputs.pkg }}
+          CLEAN_VER: ${{ steps.meta.outputs.clean_ver }}
+          BUILD_NUM: ${{ steps.meta.outputs.build_num }}
+          KS_PASS: ${{ steps.sign.outputs.ks_pass }}
+          K_ALIAS: ${{ steps.sign.outputs.k_alias }}
+          K_PASS: ${{ steps.sign.outputs.k_pass }}
+        run: bash scripts/setup-android.sh
+
+      - name: Compiler l'APK signé
+        working-directory: android
+        run: |
+          gradle assembleRelease -PvCode=${{ github.run_number }} --no-daemon
+          APKSIGNER=$(ls -1 "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -n "$APKSIGNER" ]; then "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk; fi
+          keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk || true
+
+      - name: Publier la release GitHub (APK)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "journal-travail-$TAG.apk"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" "journal-travail-$TAG.apk" \
+            --title "Journal de travail $TAG" \
+            --notes "Application Android native autonome (sans barre navigateur ni erreur 404), adaptée mobile/tablette, format 12h/24h, Google Drive et mises à jour OTA GitHub."
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Vérifier si GitHub Pages est activé
+        id: check_pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages non activé dans Settings > Pages — étape ignorée (APK et OTA GitHub restent actifs)."
+          fi
+
+      - name: Configurer GitHub Pages
+        if: steps.check_pages.outputs.enabled == 'true'
+        uses: actions/configure-pages@v6
+
+      - name: Préparer le bundle GitHub Pages (OTA & OAuth)
+        if: steps.check_pages.outputs.enabled == 'true'
+        run: |
+          mkdir -p _site/.well-known
+          cp index.html config.js manifest.webmanifest sw.js version.json oauth.html .nojekyll _site/
+          [ -f firebase-applet-config.json ] && cp firebase-applet-config.json _site/ || true
+          cp -r icons _site/
+          cp .well-known/assetlinks.json _site/.well-known/
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.check_pages.outputs.enabled == 'true'
+        with:
+          path: _site
+          include-hidden-files: true
+
+  deploy_pages:
+    needs: build_and_release
+    if: needs.build_and_release.outputs.pages_enabled == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Déployer sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -181,7 +181,7 @@ jobs:
 
       - name: Configurer GitHub Pages
         if: steps.check_pages.outputs.enabled == 'true'
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Préparer le bundle GitHub Pages (OTA & OAuth)
         if: steps.check_pages.outputs.enabled == 'true'
@@ -192,10 +192,11 @@ jobs:
           cp -r icons _site/
           cp .well-known/assetlinks.json _site/.well-known/
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.check_pages.outputs.enabled == 'true'
         with:
           path: _site
+          include-hidden-files: true
 
   deploy_pages:
     needs: build_and_release
@@ -207,4 +208,4 @@ jobs:
     steps:
       - name: Déployer sur GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
