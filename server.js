@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,17 +68,25 @@ app.post('/api/analyze-finance', async (req, res) => {
     });
 
     async function generateWithFallback(params) {
-      const models = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+      const attempts = [
+        { model: 'gemini-4-hydrogen', thinking: ThinkingLevel.LOW, delayMs: 800 },
+        { model: 'gemini-3.1-flash-lite', thinking: null, delayMs: 1600 },
+        { model: 'gemini-4-hydrogen', thinking: ThinkingLevel.LOW, delayMs: 0 }
+      ];
       let lastErr;
-      for (let i = 0; i < models.length; i++) {
+      for (let i = 0; i < attempts.length; i++) {
+        const cur = attempts[i];
         try {
-          return await ai.models.generateContent({ ...params, model: models[i] });
+          const cfg = { ...(params.config || {}) };
+          if (cur.thinking) cfg.thinkingConfig = { thinkingLevel: cur.thinking };
+          return await ai.models.generateContent({ ...params, model: cur.model, config: cfg });
         } catch (err) {
           lastErr = err;
           const st = Number(err?.status) || Number(err?.statusCode) || 0;
           const txt = String(err?.message || '');
           const transient = st === 503 || st === 429 || /UNAVAILABLE|high demand|overloaded|try again/i.test(txt);
-          if (!transient || i === models.length - 1) throw err;
+          if (!transient || i === attempts.length - 1) throw err;
+          if (cur.delayMs) await new Promise((r) => setTimeout(r, cur.delayMs));
         }
       }
       throw lastErr;
@@ -110,7 +118,6 @@ app.post('/api/analyze-finance', async (req, res) => {
       const orgResp = await generateWithFallback({
         contents: orgPrompt,
         config: {
-          temperature: 0.1,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -149,18 +156,18 @@ app.post('/api/analyze-finance', async (req, res) => {
       : new Date().toISOString().slice(0, 10);
 
     const prompt = [
-      "Tu es un assistant comptable précis spécialisé dans l'analyse de relevés bancaires (captures d'écran de journée ou semaine, texte/CSV/OFX), de reçus/factures, de CHÈQUES et de DÉPÔTS DE PAIE / TALONS DE PAIE.",
+      "Tu es un assistant comptable précis spécialisé dans l'analyse de relevés bancaires (captures d'écran de journée ou semaine, texte/CSV/OFX), de reçus/factures/billets Interac, de CHÈQUES et de DÉPÔTS DE PAIE / TALONS DE PAIE.",
       `Date de référence actuelle : ${refDate}. Mode demandé : ${mode || 'auto'}.`,
       "Règles strictes :",
       "1. Si mode === 'income' OU si le document est un CHÈQUE ou un DÉPÔT DE PAIE / TALON DE PAIE : force TOUJOURS type = 'r' et category = 'Revenu'.",
       "   - Sur un CHÈQUE : extrais le montant total du chèque (en chiffres ou en lettres), la date du chèque et le nom de l'émetteur (ex: 'Chèque — Nom').",
       "   - Sur un DÉPÔT DE PAIE / TALON DE PAIE / AVIS DE DÉPÔT DIRECT : extrais STRICTEMENT le montant NET versé/déposé ('Salaire net', 'Paie nette', 'Net à payer', 'Net Pay', 'Dépôt direct', 'Montant déposé'), jamais le salaire brut ni les déductions d'impôt, avec la date de paie et le nom de l'employeur (ex: 'Dépôt de paie — Employeur').",
-      "2. Si c'est un REÇU de caisse / facture d'un seul achat (ex: restaurant, café, épicerie, dépanneur, station-service), retourne généralement UNE transaction correspondant au TOTAL payé TTC (incluant taxes et pourboire si indiqué), sauf si le document montre clairement plusieurs paiements distincts.",
-      "3. Si c'est une CAPTURE D'ÉCRAN ou un RELEVÉ BANCAIRE (jour, semaine ou mois), extrais CHAQUE ligne de transaction visible sans inventer de lignes ni inclure les lignes de solde/en-tête.",
+      "2. Si c'est un REÇU de caisse, facture ou RELEVÉ DE TRANSACTION Interac/Carte d'un achat (ex: restaurant, café, dépanneur, épicerie, station-service) : retourne UNE transaction (docType = 'receipt') avec le TOTAL payé (ex: TOTAL CAD $, DÉBIT $, ACHAT), la DATE indiquée et le nom du commerçant en haut du reçu (ignore les publicités ou promotions imprimées en bas du reçu). Ne retourne JAMAIS un tableau vide si un montant et un commerçant sont lisibles.",
+      "3. Si c'est une CAPTURE D'ÉCRAN bancaire ou un RELEVÉ BANCAIRE multi-lignes (jour, semaine ou mois), extrais CHAQUE ligne de transaction visible (docType = 'statement') sans inclure les lignes de solde/en-tête.",
       "4. Format de date : strictement YYYY-MM-DD. Si l'année est absente, déduis l'année cohérente par rapport à la date de référence.",
       "5. type : 'd' pour dépense/débit/achat/retrait, 'r' pour revenu/chèque reçu/dépôt de paie/virement reçu/remboursement.",
       "6. amount : nombre positif décimal (> 0) sans symbole monétaire ni signe négatif.",
-      "7. category : pour type 'r', utilise 'Revenu'. Pour type 'd', choisis STRICTEMENT l'une de ces catégories : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Utilise 'Restaurant' pour restaurants, cafés, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash, etc.). Utilise 'Alimentation' pour les épiceries et supermarchés (IGA, Metro, Maxi, Provigo, Super C, Costco, Adonis, etc.).",
+      "7. category : pour type 'r', utilise 'Revenu'. Pour type 'd', choisis STRICTEMENT l'une de ces catégories : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Utilise 'Restaurant' pour restaurants, cafés, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash, etc.). Utilise 'Alimentation' pour les épiceries, supermarchés et dépanneurs (IGA, Metro, Maxi, Provigo, Super C, Costco, Adonis, Dépanneur, etc.).",
       "8. label : nom court et propre du commerçant, employeur, émetteur ou libellé (max 80 caractères).",
       "9. summary : court résumé en français du document analysé."
     ].join('\n');
@@ -180,7 +187,6 @@ app.post('/api/analyze-finance', async (req, res) => {
     const response = await generateWithFallback({
       contents: [{ role: 'user', parts }],
       config: {
-        temperature: 0.1,
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,

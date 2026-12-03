@@ -1033,19 +1033,19 @@ function pGetById(id){
 function pAdd(p){return tx("readwrite",function(s,res){s.put(p);res(1)}).then(function(r){if(!r)mem.push(p);return p})}
 function pDel(id){mem=mem.filter(function(p){return p.id!==id});return tx("readwrite",function(s,res){s.delete(id);res(1)})}
 function loadPD(){return tx("readonly",function(s,res){var o={},c=s.index("d").openKeyCursor();c.onsuccess=function(){var x=c.result;if(x){if(String(x.key).indexOf("rec:")!==0)o[x.key]=1;x.continue()}else res(o)}}).then(function(o){PD=o||{};mem.forEach(function(p){if(String(p.d).indexOf("rec:")!==0)PD[p.d]=1});render()})}
-function shrink(f){return new Promise(function(res){
-  var MAXB=3*1024*1024,LIM=4300000;
+function shrink(f,maxSide){return new Promise(function(res){
+  var MAXB=3*1024*1024,LIM=maxSide?900000:4300000,cap=maxSide||4096;
   function readOrig(){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){res(null)};r.readAsDataURL(f)}
-  if(/^image\/(jpeg|png|webp|gif)$/i.test(f.type)&&f.size<=MAXB){readOrig();return}
+  if(!maxSide&&/^image\/(jpeg|png|webp|gif)$/i.test(f.type)&&f.size<=MAXB){readOrig();return}
   var u=URL.createObjectURL(f),i=new Image();
   i.onload=function(){
-    var mx=Math.max(i.width,i.height),k=Math.min(1,4096/mx),q=.92,out=null,c=document.createElement("canvas");
+    var mx=Math.max(i.width,i.height),k=Math.min(1,cap/mx),q=maxSide?.86:.92,out=null,c=document.createElement("canvas");
     for(var n=0;n<14;n++){
       c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));
       var g=c.getContext("2d");g.drawImage(i,0,0,c.width,c.height);
       out=c.toDataURL("image/jpeg",q);
       if(out.length<=LIM)break;
-      if(q>.82)q-=.05;else k*=.85;
+      if(q>.78)q-=.05;else k*=.85;
     }
     URL.revokeObjectURL(u);res(out);
   };
@@ -1567,14 +1567,15 @@ function parseFreeTextFinance(text,modeHint,fallbackDate){
     return[];
   }
 
-  var looksReceipt=modeHint==="receipt"||(modeHint!=="screenshot"&&/\b(total|sous-total|subtotal|tps|tvq|tvh|tax|interac|pourboire|tip|merci)\b/i.test(full)&&(full.match(/\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/g)||[]).length<=2);
+  var looksReceipt=modeHint==="receipt"||(modeHint!=="screenshot"&&/\b(total|sous-total|subtotal|tps|tvp|tvq|tvh|tax|interac|pourboire|tip|merci|achat|d[eé]bit|appro?uv[eé]|copie\s+du\s+client|sans\s+signature|relev[eé]\s+de\s+transaction|no\s+trans|no\s+facture)\b/i.test(full)&&(full.match(/\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/g)||[]).length<=2);
   if(looksReceipt){
     var merchant="";
-    for(var i=0;i<Math.min(6,lines.length);i++){
-      var l=lines[i];
-      if(!/^[\d\s\-()+.:/$,]+$/.test(l)&&!/^(recu|reçu|receipt|copie|client|merci|bienvenue|welcome|tel|tél|date|heure)/i.test(l)&&l.length>=3){
-        merchant=l.slice(0,80);break;
-      }
+    for(var i=0;i<Math.min(8,lines.length);i++){
+      var l=lines[i].replace(/^[*#=\s]+|[*#=\s]+$/g,"").trim();
+      if(!l||l.length<3)continue;
+      if(/^[\d\s\-()+.:/$,*#]+$/.test(l))continue;
+      if(/^(recu|re[cç]u|receipt|relev[eé]\s+de\s+transaction|transaction\s+record|copie(\s+du\s+client)?|client|merci|bienvenue|welcome|tel|t[eé]l|date|heure|produit|qte|prix|montant)/i.test(l))continue;
+      merchant=l.slice(0,80);break;
     }
     var recDate=fb;
     for(var j=0;j<lines.length;j++){
@@ -1584,13 +1585,15 @@ function parseFreeTextFinance(text,modeHint,fallbackDate){
     }
     var bestTotal=0,fallbackMax=0;
     lines.forEach(function(l){
-      if(/(sous-total|subtotal|tps|tvq|tvh|gst|qst|tax|rabais|escompte|monnaie|change)/i.test(l)&&!/grand\s*total|total\s*a\s*payer/i.test(l))return;
-      var ams=l.match(/[-+]?\$?\s*\d{1,4}(?:[ \u00A0,.]\d{3})*[.,]\d{2}\s*\$?/g);
+      if(/(sous-total|subtotal|tps|tvq|tvp|tvh|gst|qst|rabais|escompte|monnaie|change|infos|1-8\d\d|fidelit|fid[eé]lit)/i.test(l)&&!/grand\s*total|total\s*[aà]\s*payer|total\s*cad|\bno\s*tax\b/i.test(l))return;
+      var ams=l.match(/[-+]?\$?\s*\d{1,4}(?:[ \u00A0,.]\d{3})*[.,]\d{2}\s*\$?|\b\d{1,4}\s+\d{2}\s*\$/g);
       if(!ams)return;
-      var v=Math.abs(parseFlexAmount(ams[ams.length-1])||0);
+      var lastRaw=ams[ams.length-1];
+      if(/^\d{1,4}\s+\d{2}\s*\$$/.test(lastRaw.trim()))lastRaw=lastRaw.replace(/\s+(\d{2})\s*\$$/,".$1");
+      var v=Math.abs(parseFlexAmount(lastRaw)||0);
       if(!(v>0)||v>50000)return;
       if(v>fallbackMax)fallbackMax=v;
-      if(/\b(grand\s*total|total\s*[aà]\s*payer|total\s*ttc|total|montant\s*pay[eé]|amount\s*due|visa|mastercard|interac|debit|cr[eé]dit)\b/i.test(l)){
+      if(/\b(grand\s*total|total\s*[aà]\s*payer|total\s*ttc|total|montant\s*pay[eé]|montant|amount\s*due|visa|mastercard|interac|d[eé]bit|cr[eé]dit|achat)\b/i.test(l)){
         if(v>=bestTotal)bestTotal=v;
       }
     });
@@ -1802,8 +1805,8 @@ function autoApplyScannedTxs(items,modeHint,docType,summary){
   });
   return true;
 }
-function runLocalOcr(dataUrl,modeHint){
-  $("impst").textContent="Lecture locale du texte de l’image en cours (OCR)…";
+function runLocalOcr(dataUrl,modeHint,prefixMsg){
+  $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale du texte de l’image en cours (OCR)…";
   $("imploc").classList.add("hide");
   return loadTesseract().then(function(T){
     return T.recognize(dataUrl,"fra+eng");
@@ -1812,20 +1815,21 @@ function runLocalOcr(dataUrl,modeHint){
     var items=parseFreeTextFinance(text,modeHint,fk(new Date()));
     if(items.length){
       var guessedDoc=(items.length===1&&items[0].type==="r")?"cheque":(items.length===1?"receipt":"statement");
-      if(autoApplyScannedTxs(items,modeHint,guessedDoc,"Lecture locale : classé et ajouté automatiquement."))return;
-      $("impst").textContent=items.length+" opération(s) extraite(s) localement. Vérifie les montants et catégories avec l’aperçu.";
+      var okMsg=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale (OCR) : classé et ajouté automatiquement.";
+      if(autoApplyScannedTxs(items,modeHint,guessedDoc,okMsg))return;
+      $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+items.length+" opération(s) extraite(s) localement. Vérifie les montants et catégories avec l’aperçu.";
       setImpRows(items,false);
       return;
     }
     if(modeHint==="income"){
-      $("impst").textContent="Montant du chèque ou dépôt de paie illisible automatiquement. Ajoute le montant ci-dessous avec l’aperçu (il sera classé en Revenu).";
+      $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Montant du chèque ou dépôt de paie illisible automatiquement. Ajoute le montant ci-dessous avec l’aperçu (il sera classé en Revenu).";
       setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
     }else{
-      $("impst").textContent="Texte peu lisible automatiquement. Utilise « + Ajouter une ligne » en regardant l’aperçu.";
+      $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Texte peu lisible automatiquement. Utilise « + Ajouter une ligne » en regardant l’aperçu.";
       setImpRows([],false);
     }
   }).catch(function(err){
-    $("impst").textContent="Lecture OCR impossible ("+(err&&err.message?err.message:"hors ligne")+"). Ajoute les lignes manuellement ci-dessous avec l’aperçu.";
+    $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture OCR impossible ("+(err&&err.message?err.message:"hors ligne")+"). Ajoute les lignes manuellement ci-dessous avec l’aperçu.";
     if(modeHint==="income")setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
     else setImpRows([],false);
   });
@@ -1837,7 +1841,7 @@ function analyzeImageImport(file,modeHint){
   $("impauto").classList.add("hide");
   $("imploc").classList.add("hide");
   $("impst").textContent="Préparation de l’image…";
-  shrink(file).then(function(dataUrl){
+  shrink(file,1800).then(function(dataUrl){
     if(!dataUrl){$("impst").textContent="Impossible de lire cette image.";return}
     impImgData=dataUrl;
     $("impimg").src=dataUrl;
@@ -1866,7 +1870,7 @@ function analyzeImageImport(file,modeHint){
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
         imageBase64:dataUrl,
-        mimeType:file.type||"image/jpeg",
+        mimeType:"image/jpeg",
         mode:modeHint,
         currentDate:fk(new Date())
       })
@@ -1877,24 +1881,33 @@ function analyzeImageImport(file,modeHint){
         var txs=(res.body&&res.body.transactions)||[];
         var docType=(res.body&&res.body.docType)||"";
         var summary=(res.body&&res.body.summary)||"";
-        if(autoApplyScannedTxs(txs,modeHint,docType,summary))return;
-        if(modeHint==="income"&&!txs.length){
-          $("impst").textContent="Aucun montant détecté sur ce chèque ou dépôt de paie. Saisis-le ci-dessous.";
-          setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
+        if(!txs.length){
+          if(navigator.onLine)return runLocalOcr(dataUrl,modeHint,"Gemini n’a détecté aucune ligne");
+          if(modeHint==="income"){
+            $("impst").textContent="Aucun montant détecté sur ce chèque ou dépôt de paie. Saisis-le ci-dessous.";
+            setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
+          }else{
+            $("impst").textContent="Aucune ligne détectée automatiquement. Utilise « + Ajouter une ligne » avec l’aperçu.";
+            setImpRows([],false);
+          }
           return;
         }
+        if(autoApplyScannedTxs(txs,modeHint,docType,summary))return;
         $("impst").textContent=(summary?summary+" · ":"")+txs.length+" opération(s) détectée(s).";
         setImpRows(txs,false);
       }else if(res.status===404||res.status===405){
         return runLocalOcr(dataUrl,modeHint);
       }else{
         var msg=(res.body&&res.body.error)||("Erreur serveur HTTP "+res.status);
-        $("impst").textContent=msg+" — Tu peux lancer l’OCR local sur l’appareil ou saisir les lignes avec l’aperçu.";
+        var shortErr=/high demand|UNAVAILABLE|overloaded/i.test(msg)?"Gemini temporairement surchargé":msg;
+        if(navigator.onLine)return runLocalOcr(dataUrl,modeHint,shortErr);
+        $("impst").textContent=shortErr+" — Tu peux lancer l’OCR local sur l’appareil ou saisir les lignes avec l’aperçu.";
         $("imploc").classList.remove("hide");
         if(modeHint==="income")setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
         else setImpRows([],false);
       }
     }).catch(function(){
+      if(navigator.onLine)return runLocalOcr(dataUrl,modeHint,"Serveur Gemini injoignable");
       $("impst").textContent="Serveur d’analyse injoignable. Tu peux lancer l’OCR local sur l’appareil ou saisir avec l’aperçu.";
       $("imploc").classList.remove("hide");
       if(modeHint==="income")setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
