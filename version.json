@@ -1,6 +1,6 @@
 {
-  "version": "1.2.1",
-  "build": 3,
+  "version": "1.2.2",
+  "build": 4,
   "repo": "Gavosta/Journal-De-Travail",
-  "notes": "Mises à jour allégées (anciennes versions supprimées), photos et notes sans limite, synchro Google Drive photo par photo."
+  "notes": "Import de relevés bancaires (CSV/OFX/texte), captures d’écran et photos de reçus, catégorie Restaurant, et interface réorganisée."
 }

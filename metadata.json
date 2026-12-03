@@ -1,5 +1,8 @@
 {
   "name": "Journal de travail",
   "description": "Application de suivi des heures de travail, notes, photos et finances personnelles.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
