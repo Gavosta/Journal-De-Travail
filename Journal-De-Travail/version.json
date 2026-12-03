@@ -1,6 +1,0 @@
-{
-  "version": "1.2.0",
-  "build": 2,
-  "repo": "Gavosta/Journal-De-Travail",
-  "notes": "Sauvegarde locale hors ligne garantie et synchronisation automatique avec Google Drive (sans Firebase)."
-}
