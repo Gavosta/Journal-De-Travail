@@ -19,6 +19,7 @@ const EXPENSE_CATEGORIES = [
   'Loisirs',
   'Autre'
 ];
+const ALL_CATEGORIES = [...EXPENSE_CATEGORIES, 'Revenu', 'Économies'];
 
 app.use(express.json({ limit: '25mb' }));
 
@@ -96,24 +97,30 @@ app.post('/api/analyze-finance', async (req, res) => {
     if (hasItems) {
       const compactItems = items.slice(0, 120).map((it) => ({
         id: String(it.id || ''),
+        type: it.type === 'r' ? 'r' : (it.type === 's' ? 's' : 'd'),
         label: String(it.label || it.n || '').slice(0, 80),
         amount: Number(it.amount || it.a) || 0,
         category: String(it.category || it.c || 'Autre')
       }));
 
       const orgPrompt = [
-        "Tu es un assistant comptable chargé d'organiser les dépenses personnelles dans les bonnes catégories.",
-        `Catégories autorisées STRICTEMENT : ${EXPENSE_CATEGORIES.join(', ')}.`,
+        "Tu es un assistant comptable et conseiller budgétaire chargé d'organiser les dépenses, les dépôts/revenus, les économies/épargnes et les catégories.",
+        `Catégories de dépenses autorisées STRICTEMENT : ${EXPENSE_CATEGORIES.join(', ')}.`,
+        "Types autorisés : 'd' (Dépense), 'r' (Dépôt / Revenu), 's' (Économie / Épargne).",
         "Règles :",
-        "- Classe les cafés, restaurants, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash...) dans 'Restaurant'.",
-        "- Classe les épiceries, supermarchés, boucheries, boulangeries de quartier dans 'Alimentation'.",
-        "- Classe essence, transport en commun, taxi, Uber, garage, stationnement dans 'Transport'.",
-        "- Classe hydro, téléphone, internet, assurances dans 'Factures'.",
-        "- Classe loyer, hypothèque, quincaillerie/meubles dans 'Logement'.",
-        "- Classe pharmacie, dentiste, clinique dans 'Santé'.",
-        "- Classe cinéma, abonnements streaming, gym, SAQ, sorties dans 'Loisirs'.",
-        "- Nettoie brièvement cleanLabel uniquement si le libellé contient du bruit technique bancaire, sinon garde-le clair.",
-        `Opérations à classer : ${JSON.stringify(compactItems)}`
+        "- Si l'opération est un dépôt reçu, salaire, paie, allocation familiale (CDN CHILD BENEFIT, CHILDREN ASSIST, MFQ), remboursement ou virement entrant : type = 'r', category = 'Revenu'.",
+        "- Si l'opération est un virement vers épargne, CELI, REER, TFSA, RRSP, placement ou mise de côté : type = 's', category = 'Économies'.",
+        "- Sinon type = 'd' et choisis la catégorie exacte :",
+        "  • 'Restaurant' : cafés, restaurants, fast-food, bars, livraisons (Tim Hortons, McDonald's, Starbucks, Subway, St-Hubert, Uber Eats, DoorDash...).",
+        "  • 'Alimentation' : épiceries, supermarchés, dépanneurs (IGA, Metro, Maxi, Provigo, Super C, Costco, Dépanneur...).",
+        "  • 'Transport' : essence, station-service (Ultramar, Petro-Canada, Esso, Shell, Irving), taxi, Uber, garage, stationnement, STM.",
+        "  • 'Factures' : paiement de facture mobile/téléphone/internet/hydro/assurances/frais bancaires mensuels (MOBILE BILL PMT, FIXED MONTHLY FEE, Bell, Vidéotron, Hydro...).",
+        "  • 'Logement' : loyer, hypothèque, quincaillerie/meubles (Rona, Home Depot, Ikea).",
+        "  • 'Santé' : pharmacie, dentiste, clinique.",
+        "  • 'Loisirs' : streaming, cinéma, gym, SAQ, sorties, achats divers.",
+        "- Nettoie cleanLabel en supprimant les codes techniques bancaires (ex: 'C/PURCHASE 4918934 TIM HORTONS #39' -> 'Tim Hortons #39').",
+        "- Fournis aussi 'summary' en français (1-2 phrases courtes résumant les dépenses/dépôts/économies et 1 conseil concret d'économie).",
+        `Opérations à organiser : ${JSON.stringify(compactItems)}`
       ].join('\n');
 
       const orgResp = await generateWithFallback({
@@ -123,16 +130,18 @@ app.post('/api/analyze-finance', async (req, res) => {
           responseSchema: {
             type: Type.OBJECT,
             properties: {
+              summary: { type: Type.STRING },
               updates: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
                   properties: {
                     id: { type: Type.STRING },
-                    category: { type: Type.STRING, enum: EXPENSE_CATEGORIES },
+                    type: { type: Type.STRING, enum: ['d', 'r', 's'] },
+                    category: { type: Type.STRING, enum: ALL_CATEGORIES },
                     cleanLabel: { type: Type.STRING }
                   },
-                  required: ['id', 'category']
+                  required: ['id', 'type', 'category']
                 }
               }
             },
@@ -143,13 +152,18 @@ app.post('/api/analyze-finance', async (req, res) => {
 
       const orgParsed = JSON.parse(orgResp.text || '{"updates":[]}');
       const updates = (Array.isArray(orgParsed.updates) ? orgParsed.updates : [])
-        .filter((u) => u && u.id && EXPENSE_CATEGORIES.includes(u.category))
-        .map((u) => ({
-          id: String(u.id),
-          category: u.category,
-          cleanLabel: u.cleanLabel ? String(u.cleanLabel).trim().slice(0, 80) : ''
-        }));
-      return res.json({ updates });
+        .filter((u) => u && u.id && ALL_CATEGORIES.includes(u.category))
+        .map((u) => {
+          const t = u.type === 'r' ? 'r' : (u.type === 's' ? 's' : 'd');
+          const cat = t === 'r' ? 'Revenu' : (t === 's' ? 'Économies' : (EXPENSE_CATEGORIES.includes(u.category) ? u.category : 'Autre'));
+          return {
+            id: String(u.id),
+            type: t,
+            category: cat,
+            cleanLabel: u.cleanLabel ? String(u.cleanLabel).trim().slice(0, 80) : ''
+          };
+        });
+      return res.json({ summary: String(orgParsed.summary || '').slice(0, 260), updates });
     }
 
     const refDate = /^\d{4}-\d{2}-\d{2}$/.test(String(currentDate || ''))
@@ -161,16 +175,18 @@ app.post('/api/analyze-finance', async (req, res) => {
       `Date de référence actuelle : ${refDate}. Mode demandé : ${mode || 'auto'}.`,
       "Règles strictes :",
       "1. Si mode === 'income' OU si le document (image ou PDF) est un CHÈQUE, une FICHE DE PAIE, un TALON DE PAIE ou un AVIS DE DÉPÔT DIRECT : force TOUJOURS type = 'r' et category = 'Revenu' (docType = 'cheque' ou 'pay_deposit').",
-      "   - Sur un CHÈQUE : extrais le montant total du chèque (en chiffres ou en lettres), la date du chèque et le nom de l'émetteur (ex: 'Chèque — Nom').",
-      "   - Sur une FICHE / TALON DE PAIE / AVIS DE DÉPÔT DIRECT (PDF ou photo) : extrais STRICTEMENT le montant NET versé/déposé ('Salaire net', 'Paie nette', 'Net à payer', 'Net Pay', 'Dépôt direct', 'Montant déposé'), jamais le salaire brut ni les déductions d'impôt/RRQ/AE, avec la date de paie et le nom de l'employeur (ex: 'Dépôt de paie — Employeur').",
-      "2. Si c'est un REÇU de caisse, facture ou RELEVÉ DE TRANSACTION Interac/Carte d'un achat (ex: restaurant, café, dépanneur, épicerie, station-service) : retourne UNE transaction (docType = 'receipt') avec le TOTAL payé (ex: TOTAL CAD $, DÉBIT $, ACHAT), la DATE indiquée et le nom du commerçant en haut du reçu (ignore les publicités ou promotions imprimées en bas du reçu). Ne retourne JAMAIS un tableau vide si un montant et un commerçant sont lisibles.",
-      "3. Si c'est un RELEVÉ BANCAIRE PDF (même sur plusieurs pages) ou une CAPTURE D'ÉCRAN bancaire (jour, semaine ou mois), extrais CHAQUE ligne de transaction visible sur toutes les pages (docType = 'statement') sans inclure les lignes d'en-tête, de solde initial/final ni de solde courant.",
-      "4. Format de date : strictement YYYY-MM-DD. Si l'année est absente, déduis l'année cohérente par rapport à la date de référence.",
-      "5. type : 'd' pour dépense/débit/achat/retrait, 'r' pour revenu/chèque reçu/fiche de paie/dépôt de paie/virement reçu/remboursement.",
-      "6. amount : nombre positif décimal (> 0) sans symbole monétaire ni signe négatif.",
-      "7. category : pour type 'r', utilise 'Revenu'. Pour type 'd', choisis STRICTEMENT l'une de ces catégories : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Utilise 'Restaurant' pour restaurants, cafés, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash, etc.). Utilise 'Alimentation' pour les épiceries, supermarchés et dépanneurs (IGA, Metro, Maxi, Provigo, Super C, Costco, Adonis, Dépanneur, etc.).",
-      "8. label : nom court et propre du commerçant, employeur, émetteur ou libellé (max 80 caractères).",
-      "9. summary : court résumé en français du document analysé."
+      "   - Sur un CHÈQUE : extrais le montant total du chèque, la date et le nom de l'émetteur (ex: 'Chèque — Nom').",
+      "   - Sur une FICHE / TALON DE PAIE / AVIS DE DÉPÔT DIRECT (PDF ou photo) : extrais STRICTEMENT le montant NET versé/déposé ('Salaire net', 'Paie nette', 'Net à payer', 'Net Pay', 'Dépôt direct', 'Montant déposé'), jamais le salaire brut ni les déductions, avec la date de paie et le nom de l'employeur.",
+      "2. Si c'est un REÇU de caisse, facture ou RELEVÉ DE TRANSACTION Interac/Carte d'un achat : retourne UNE transaction (docType = 'receipt') avec le TOTAL payé, la DATE et le commerçant en haut du reçu (ignore les publicités en bas).",
+      "3. Si c'est un RELEVÉ BANCAIRE PDF (même sur plusieurs pages) ou une CAPTURE D'ÉCRAN bancaire : extrais CHAQUE ligne de transaction visible sur toutes les pages (docType = 'statement').",
+      "   - ATTENTION AUX COLONNES : si le tableau a 'Withdrawal ($)' (Retrait), 'Deposit ($)' (Dépôt) et 'Balance ($)' (Solde), extrais le montant de Withdrawal ('d') ou de Deposit ('r'), JAMAIS le chiffre de Balance ($).",
+      "   - Ignore les lignes 'PREVIOUS BALANCE', 'BALANCE FORWARD', 'Total', 'Total fees', 'Total value', 'PROGRAM FEES' (déjà inclus dans FIXED MONTHLY FEE).",
+      "4. Format de date : strictement YYYY-MM-DD (déduis l'année depuis la date du relevé, ex: 'as at 2026-11-04').",
+      "5. type : 'd' pour dépense/retrait, 'r' pour dépôt/revenu/allocation/virement reçu, 's' pour virement vers économie/épargne/CELI/REER.",
+      "6. amount : nombre positif décimal (> 0) sans symbole monétaire.",
+      "7. category : pour type 'r', utilise 'Revenu'. Pour type 's', utilise 'Économies'. Pour type 'd', choisis STRICTEMENT : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre (Tim Hortons -> 'Restaurant'; Ultramar/Petro-Canada/Esso -> 'Transport'; Dépanneur -> 'Alimentation'; Mobile Bill Pmt / Fixed Monthly Fee -> 'Factures').",
+      "8. label : nom court et propre du commerçant, employeur ou libellé (max 80 caractères).",
+      "9. summary : court résumé en français (dépenses, dépôts, économies constatées et 1 piste d'économie si pertinent)."
     ].join('\n');
 
     const parts = [{ text: prompt }];
@@ -206,11 +222,11 @@ app.post('/api/analyze-finance', async (req, res) => {
                 type: Type.OBJECT,
                 properties: {
                   date: { type: Type.STRING },
-                  type: { type: Type.STRING, enum: ['d', 'r'] },
+                  type: { type: Type.STRING, enum: ['d', 'r', 's'] },
                   amount: { type: Type.NUMBER },
                   category: {
                     type: Type.STRING,
-                    enum: [...EXPENSE_CATEGORIES, 'Revenu']
+                    enum: ALL_CATEGORIES
                   },
                   label: { type: Type.STRING }
                 },
@@ -235,10 +251,11 @@ app.post('/api/analyze-finance', async (req, res) => {
       .map((item) => {
         const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
         if (!(amt > 0)) return null;
-        const type = forceIncome || item.type === 'r' ? 'r' : 'd';
+        const type = forceIncome ? 'r' : (item.type === 'r' ? 'r' : (item.type === 's' ? 's' : 'd'));
         const dStr = /^\d{4}-\d{2}-\d{2}$/.test(String(item.date || '')) ? String(item.date) : refDate;
         let cat = String(item.category || 'Autre');
         if (type === 'r') cat = 'Revenu';
+        else if (type === 's') cat = 'Économies';
         else if (!EXPENSE_CATEGORIES.includes(cat)) cat = 'Autre';
         const label = String(item.label || cat).trim().slice(0, 80);
         return { date: dStr, type, amount: amt, category: cat, label };

@@ -395,7 +395,8 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
         <div class="seg" id="qfl">
           <button data-f="a" class="on">Tout</button>
           <button data-f="d">Dépenses</button>
-          <button data-f="r">Revenus</button>
+          <button data-f="r">Dépôts</button>
+          <button data-f="s">Économies</button>
         </div>
         <div id="qlist"></div>
       </div>
@@ -561,7 +562,7 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
 
 <dialog id="xd">
   <h3 id="xh" style="margin:0 0 8px">Nouvelle opération</h3>
-  <div class="seg" id="xty"><button data-t="d">Dépense</button><button data-t="r">Revenu</button></div>
+  <div class="seg" id="xty"><button data-t="d">Dépense</button><button data-t="r">Dépôt / Revenu</button><button data-t="s">Économie</button></div>
   <label for="xa">Montant</label><input id="xa" type="number" inputmode="decimal" min="0" step="0.01">
   <div id="xcw"><label for="xc">Catégorie</label><select id="xc"></select></div>
   <label for="xdt">Date</label><input id="xdt" type="date">
@@ -584,7 +585,7 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
     <h3 id="imptitle" style="margin:0">Photo / PDF Gemini, relevé, chèque ou paie</h3>
     <button type="button" class="mini-x" id="impx" aria-label="Fermer">×</button>
   </div>
-  <p id="impdesc" class="mu" style="margin:0 0 8px">Prends ou envoie une photo ou un PDF (relevé bancaire, fiche de paie, chèque ou reçu) : Gemini organise automatiquement les dépenses par catégorie et ajoute les revenus.</p>
+  <p id="impdesc" class="mu" style="margin:0 0 8px">Prends ou envoie une photo ou un PDF (relevé bancaire, fiche de paie, chèque ou reçu) : Gemini organise automatiquement les dépenses, dépôts, économies et catégories.</p>
 
   <div class="srcgrid">
     <button type="button" class="srcbtn ai" id="impbtn_autocam">
@@ -1163,6 +1164,7 @@ function fillCatFilters(){
     var o0=el("option",0,"Toutes les catégories");o0.value="ALL";qcf.appendChild(o0);
     CATS.forEach(function(c){var o=el("option",0,c);o.value=c;qcf.appendChild(o)});
     var oR=el("option",0,"Revenu");oR.value="Revenu";qcf.appendChild(oR);
+    var oS=el("option",0,"Économies");oS.value="Économies";qcf.appendChild(oS);
   }
   qcf.value=fcat;
   $("qcatclr").classList.toggle("hide",fcat==="ALL");
@@ -1175,7 +1177,13 @@ function renderF(){
   fillCatFilters();
   var y=fcur.getFullYear(),m=fcur.getMonth(),pay=sum(new Date(y,m,1),new Date(y,m+1,0)).h*S.rate,inc=0,exp=0,sav=0,cat={},ls=[];
   $("fm").textContent=fcur.toLocaleDateString("fr-CA",{month:"long",year:"numeric"});
-  S.tx.forEach(function(t){if(!inM(t.d))return;ls.push(t);if(t.t==="r")inc+=t.a;else{exp+=t.a;cat[t.c]=(cat[t.c]||0)+t.a}});
+  S.tx.forEach(function(t){
+    if(!inM(t.d))return;
+    ls.push(t);
+    if(t.t==="r")inc+=t.a;
+    else if(t.t==="s")sav+=t.a;
+    else{exp+=t.a;cat[t.c]=(cat[t.c]||0)+t.a}
+  });
   S.goals.forEach(function(g){g.c.forEach(function(c){if(inM(c.d))sav+=c.a})});
   var rest=pay+inc-exp-sav;
   $("qr").textContent=money(rest);$("qr").style.color=rest<0?"var(--bad)":"";
@@ -1217,11 +1225,13 @@ function renderF(){
     l.style.minWidth="0";
     l.appendChild(el("b",0,t.n||t.c));
     sub.textContent=pk(t.d).toLocaleDateString("fr-CA",{day:"numeric",month:"short"})+" · "+t.c;
-    if(t.pid)sub.appendChild(el("span","rcp-tag",t.t==="r"?"Chèque / Paie":"Reçu"));
+    if(t.pid)sub.appendChild(el("span","rcp-tag",t.t==="r"?"Chèque / Paie":(t.t==="s"?"Épargne":"Reçu")));
     l.appendChild(sub);
     b.appendChild(l);
-    var a=el("b","num",(t.t==="r"?"+":"−")+money(t.a));
-    if(t.t==="r")a.style.color="var(--ok)";
+    var isR=t.t==="r",isS=t.t==="s";
+    var a=el("b","num",(isR?"+":(isS?"":"−"))+money(t.a));
+    if(isR)a.style.color="var(--ok)";
+    else if(isS)a.style.color="var(--ac)";
     b.appendChild(a);
     b.onclick=function(){openX(t)};
     lb.appendChild(b);
@@ -1252,7 +1262,7 @@ function drawF(cat,exp,pay,inc,sav){
   var mo=[];
   for(var i=5;i>=0;i--){
     var d=new Date(fcur.getFullYear(),fcur.getMonth()-i,1),p=d.getFullYear()+"-"+p2(d.getMonth()+1),r=sum(d,new Date(d.getFullYear(),d.getMonth()+1,0)).h*S.rate,e=0;
-    S.tx.forEach(function(t){if(t.d.slice(0,7)===p){if(t.t==="r")r+=t.a;else e+=t.a}});
+    S.tx.forEach(function(t){if(t.d.slice(0,7)===p){if(t.t==="r")r+=t.a;else if(t.t!=="s")e+=t.a}});
     mo.push({l:d.toLocaleDateString("fr-CA",{month:"short"}),r:r,e:e});
   }
   var mx=Math.max.apply(null,mo.map(function(x){return Math.max(x.r,x.e)}).concat([1])),tr=$("qtr"),g=svg("svg",{viewBox:"0 0 300 150",width:"100%",role:"img","aria-label":"Revenus et dépenses sur 6 mois"});
@@ -1276,12 +1286,12 @@ function drawF(cat,exp,pay,inc,sav){
 function normRuleKey(str){
   var s=String(str||"").toLowerCase();
   try{s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,"")}catch(e){}
-  s=s.replace(/\b(sq|tst|pos|achat|paiement|interac|visa|mastercard|debit|preauth|ref)\b/g," ");
+  s=s.replace(/\b(sq|tst|pos|achat|paiement|interac|visa|mastercard|debit|preauth|ref|purchase|abm)\b/g," ");
   s=s.replace(/[#*]\w+/g," ").replace(/\d+/g," ").replace(/[^a-z\s&'-]/g," ").replace(/\s+/g," ").trim();
   return s.slice(0,48);
 }
 function rememberCatRule(label,cat,type){
-  if(type==="r"||!label||CATS.indexOf(cat)<0)return;
+  if(type!=="d"||!label||CATS.indexOf(cat)<0)return;
   var key=normRuleKey(label);
   if(key.length<3)return;
   if(!S.catRules||typeof S.catRules!=="object")S.catRules={};
@@ -1289,6 +1299,7 @@ function rememberCatRule(label,cat,type){
 }
 function guessCategory(label,type){
   if(type==="r")return"Revenu";
+  if(type==="s")return"Économies";
   var key=normRuleKey(label);
   if(key&&S.catRules&&S.catRules[key]&&CATS.indexOf(S.catRules[key])>=0){
     return S.catRules[key];
@@ -1304,9 +1315,9 @@ function guessCategory(label,type){
   try{low=" "+low.normalize("NFD").replace(/[\u0300-\u036f]/g,"")+" "}catch(e){}
 
   if(/\b(restaurant|resto|bistro|cafe|coffee|tim hortons|mcdonald|mcdo|starbucks|subway|st-hubert|st hubert|a&w|wendy|kfc|pfk|popeyes|harvey|la cage|cage aux sports|benny|valentine|ashton|belle province|amir|boustan|thai express|chipotle|five guys|quesada|poulet rouge|pacini|scores|cora|allo mon coco|oeufrier|pizzeria|pizza|sushi|burger|taco|shawarma|poke|brasserie|cantine|uber eats|doordash|skip|skipthedishes|boulangerie|patisserie|pub|bar|cremerie|bar laitier)\b/.test(low))return"Restaurant";
-  if(/\b(iga|metro|maxi|provigo|super c|loblaws|adonis|avril|rachelle|costco|epicerie|marche|boucherie|fromagerie|poissonnerie|aliment|supermarche|supermarket|grocery|farm boy|whole foods|walmart|tigre geant|fruiterie|depanneur)\b/.test(low))return"Alimentation";
+  if(/\b(iga|metro|maxi|provigo|super c|loblaws|adonis|avril|rachelle|costco|epicerie|marche|boucherie|fromagerie|poissonnerie|aliment|supermarche|supermarket|grocery|farm boy|whole foods|walmart|tigre geant|fruiterie|depanneur|couche\s*-?\s*ta|couche-tard)\b/.test(low)&&!/\besso\b/.test(low))return"Alimentation";
   if(/\b(shell|petro|ultramar|esso|irving|crevier|harnois|essence|carburant|gaz|station service|stm|opus|rtl|stl|exo|rtc|bixi|communauto|uber|lyft|taxi|stationnement|parking|peage|saaq|garage|mecanique|pneu|canadian tire|autozone)\b/.test(low))return"Transport";
-  if(/\b(hydro|energir|bell|videotron|rogers|telus|fido|koodo|fizz|virgin|internet|telephone|cellulaire|electricite|assurance|intact|belair|beneva|taxes|municipale|scolaire|forfait|mobile)\b/.test(low))return"Factures";
+  if(/\b(hydro|energir|bell|videotron|rogers|telus|fido|koodo|fizz|virgin|internet|telephone|cellulaire|electricite|assurance|intact|belair|beneva|taxes|municipale|scolaire|forfait|mobile|bill\s*pmt|monthly\s*fee|program\s*fee|frais\s*mensuel|frais\s*bancaire|service\s*charge)\b/.test(low))return"Factures";
   if(/\b(loyer|hypotheque|condo|appartement|immobilier|rent|mortgage|rona|home depot|reno|bmr|patrick morin|ikea|logement|meuble|quincaillerie)\b/.test(low))return"Logement";
   if(/\b(jean coutu|pharmaprix|familiprix|uniprix|proxim|brunet|pharmacie|pharmacy|dentiste|optometriste|clinique|medecin|hopital|physio|chiro|osteo|lunetterie|sante|medical)\b/.test(low))return"Santé";
   if(/\b(netflix|spotify|disney|prime video|crave|youtube|cinema|cineplex|guzzo|theatre|spectacle|concert|billet|ticketmaster|saq|lcbo|sqdc|gym|econofitness|nautilus|sport|ski|camping|parc|renaud|indigo|steam|playstation|xbox|nintendo|hotel|airbnb|air canada|transat|loisir|voyage)\b/.test(low))return"Loisirs";
@@ -1325,8 +1336,8 @@ function renderTxReceipt(pid){
 }
 function xUI(){
   [].forEach.call($("xty").children,function(b){b.classList.toggle("on",b.dataset.t===xt)});
-  $("xcw").classList.toggle("hide",xt==="r");
-  if($("xrplbl"))$("xrplbl").textContent=xt==="r"?"Photo du chèque / dépôt de paie (optionnel)":"Photo du reçu (optionnel)";
+  $("xcw").classList.toggle("hide",xt!=="d");
+  if($("xrplbl"))$("xrplbl").textContent=xt==="r"?"Photo du chèque / dépôt de paie (optionnel)":(xt==="s"?"Preuve d’épargne / virement (optionnel)":"Photo du reçu (optionnel)");
 }
 function openX(t){
   xid=t?t.id:null;xt=t?t.t:"d";xpid=t&&t.pid?t.pid:"";arm2=false;
@@ -1355,7 +1366,7 @@ $("xf2").onchange=attachReceiptToTx;
 $("xs").onclick=function(){
   var a=parseFloat($("xa").value),d=$("xdt").value;
   if(!(a>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)){$("xa").focus();return}
-  var cat=xt==="r"?"Revenu":$("xc").value,lbl=$("xn").value.trim();
+  var cat=xt==="r"?"Revenu":(xt==="s"?"Économies":$("xc").value),lbl=$("xn").value.trim();
   var o={id:xid||uid(),d:d,t:xt,a:Math.round(a*100)/100,c:cat,n:lbl};
   if(xpid)o.pid=xpid;
   rememberCatRule(lbl,cat,xt);
@@ -1387,7 +1398,14 @@ var MON_MAP={
   juil:7,jul:7,août:8,aout:8,aug:8,sept:9,sep:9,oct:10,nov:11,déc:12,dec:12
 };
 function normYear(y){var n=+y;return n<100?2000+n:n}
-function parseFlexDate(raw,fallback){
+function inferStatementYear(mn,refYm,now){
+  if(refYm&&refYm.y){
+    if(refYm.m&&mn>refYm.m+1)return refYm.y-1;
+    return refYm.y;
+  }
+  return now.getFullYear();
+}
+function parseFlexDate(raw,fallback,refYm){
   var s=String(raw||"").trim(),now=new Date(),ref=fallback||fk(now);
   var m=s.match(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
   if(m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31)return m[1]+"-"+p2(+m[2])+"-"+p2(+m[3]);
@@ -1406,15 +1424,15 @@ function parseFlexDate(raw,fallback){
   if(m){
     var mk=m[2].toLowerCase(),mn=MON_MAP[mk]||MON_MAP[mk.slice(0,4)]||MON_MAP[mk.slice(0,3)];
     if(mn){
-      var yr=m[3]?normYear(m[3]):now.getFullYear();
+      var yr=m[3]?normYear(m[3]):inferStatementYear(mn,refYm,now);
       return yr+"-"+p2(mn)+"-"+p2(+m[1]);
     }
   }
-  m=s.match(/\b([a-z]{3,5})\.?\s+(\d{1,2})(?:,?\s*(\d{2,4}))?\b/i);
+  m=s.match(/\b([a-zéû]{3,5})\.?\s+(\d{1,2})(?:,?\s*(\d{2,4}))?\b/i);
   if(m){
-    var mk2=m[1].toLowerCase(),mn2=MON_MAP[mk2]||MON_MAP[mk2.slice(0,3)];
+    var mk2=m[1].toLowerCase(),mn2=MON_MAP[mk2]||MON_MAP[mk2.slice(0,4)]||MON_MAP[mk2.slice(0,3)];
     if(mn2){
-      var yr2=m[3]?normYear(m[3]):now.getFullYear();
+      var yr2=m[3]?normYear(m[3]):inferStatementYear(mn2,refYm,now);
       return yr2+"-"+p2(mn2)+"-"+p2(+m[2]);
     }
   }
@@ -1529,18 +1547,173 @@ function parseOfxStatement(text){
   });
   return res;
 }
-function parseFreeTextFinance(text,modeHint,fallbackDate){
-  var lines=String(text||"").replace(/\r\n?/g,"\n").split("\n").map(function(l){return l.trim()}).filter(Boolean);
-  if(!lines.length)return[];
-  var full=lines.join("\n"),fb=fallbackDate||fk(new Date());
+function cleanBankLabel(s){
+  var str=String(s||"").replace(/\.{3,}/g," ").replace(/\s+/g," ").trim();
+  str=str.replace(/^(?:[CGI]\/)?(?:PURCHASE|ACHAT)\s+\d{4,}\s*/i,"");
+  str=str.replace(/^[CGI]\/(?:INTERAC|ABM|GAB)\s*\d*\s*/i,"");
+  return str.replace(/\s+/g," ").trim();
+}
+function detectSavingsType(lbl,defaultType){
+  var s=" "+String(lbl||"").toLowerCase()+" ";
+  try{s=" "+s.normalize("NFD").replace(/[\u0300-\u036f]/g,"")+" "}catch(e){}
+  if(/\b(celi|reer|tfsa|rrsp|reee|resp|epargne|savings|fond\s*d[' ]?urgence|virement\s*epargne|transfert\s*epargne|placement)\b/.test(s))return"s";
+  return defaultType;
+}
+function detectStatementRef(text){
+  var s=String(text||"");
+  var m=s.match(/(?:statement\s+as\s+at|as\s+at|relev[eé]\s+(?:au|en\s+date\s+du)|date\s+du\s+relev[eé]|ending|p[eé]riode.*?au)\s*:?\s*(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})/i);
+  if(m){
+    var d=parseFlexDate(m[1],null);
+    if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d))return{y:+d.slice(0,4),m:+d.slice(5,7),full:d};
+  }
+  var ym=s.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+  if(ym&&+ym[2]>=1&&+ym[2]<=12)return{y:+ym[1],m:+ym[2],full:ym[1]+"-"+p2(+ym[2])+"-"+p2(+ym[3])};
+  return null;
+}
+function isStatementHeaderOrSummary(ln){
+  return /\b(previous\s+balance|solde\s+(?:pr[eé]c[eé]dent|ant[eé]rieur|ouverture|report[eé])|balance\s+forward|opening\s+balance|closing\s+balance|total\s+fees?|fee\s+summary|program\s+fees?|total\s+value|valeur\s+totale|summary\s+of\s+your\s+account|sommaire\s+de\s+votre\s+compte|cont[' ]?d\s+on\s+page|suite\s+[àa]\s+la\s+page)\b/i.test(ln)
+    ||/^total\b/i.test(ln)
+    ||/^\s*page\s+\d+\s+(?:of|de|sur)\s+\d+\s*$/i.test(ln);
+}
+function parseStructuredBankRows(rows,modeHint,fallbackDate,refYm){
+  if(!rows||!rows.length)return[];
+  var out=[],xW=-1,xD=-1,xB=-1,runBal=null,curDate=fallbackDate||fk(new Date());
+  var fullRe=/^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}\s+[a-zéû]{3,5}\.?(?:\s+\d{2,4})?|[a-zéû]{3,5}\.?\s+\d{1,2}(?:,?\s*\d{2,4})?)$/i;
+  var amtRe=/^[-+(]?\$?\s*\d{1,6}(?:[ \u00A0,.]\d{3})*[.,]\d{2}\s*\$?\)?(?:\s*(?:CR|DR))?$/i;
 
-  var looksIncomeDoc=modeHint==="income"||(modeHint==="auto"&&/(ch[eè]que|cheque|payez\s*[aà]\s*l[' ]ordre|pay\s*to\s*the\s*order|paie\s*nette|salaire\s*net|talon\s*de\s*paie|pay\s*stub|d[eé]p[oô]t\s*direct|direct\s*deposit|avis\s*de\s*d[eé]p[oô]t)/i.test(full));
+  for(var r=0;r<rows.length;r++){
+    var row=rows[r],items=(row.items||[]).filter(function(it){return it&&it.txt&&!/^[.\-_=·•*]{3,}$/.test(it.txt)});
+    if(!items.length)continue;
+    var rowText=items.map(function(it){return it.txt}).join(" ").replace(/\s+/g," ").trim();
+
+    // Detect table header coordinates: Date | Description | Withdrawal | Deposit | Balance
+    if(/\b(withdrawal|retrait|d[eé]bit)\b/i.test(rowText)&&/\b(deposit|d[eé]p[oô]t|cr[eé]dit|balance|solde)\b/i.test(rowText)){
+      items.forEach(function(it){
+        if(/\b(withdrawal|retrait|d[eé]bit)\b/i.test(it.txt))xW=it.x;
+        else if(/\b(deposit|d[eé]p[oô]t|cr[eé]dit)\b/i.test(it.txt))xD=it.x;
+        else if(/\b(balance|solde)\b/i.test(it.txt))xB=it.x;
+      });
+      continue;
+    }
+
+    // Track starting / carried-over balance without creating a transaction
+    if(/\b(previous\s+balance|solde\s+(?:pr[eé]c[eé]dent|ant[eé]rieur|report[eé])|balance\s+forward|opening\s+balance)\b/i.test(rowText)){
+      var bMatches=rowText.match(/\d{1,6}(?:,\d{3})*[.,]\d{2}/g);
+      if(bMatches&&bMatches.length){
+        var bv=parseFlexAmount(bMatches[bMatches.length-1]);
+        if(bv!=null)runBal=Math.abs(bv);
+      }
+      continue;
+    }
+    if(isStatementHeaderOrSummary(rowText))continue;
+
+    // Look for leading date token(s) on the left of the row
+    var dateTok="";
+    if(items.length&&fullRe.test(items[0].txt)){
+      dateTok=items[0].txt;
+    }else if(items.length>=2&&fullRe.test(items[0].txt+" "+items[1].txt)){
+      dateTok=items[0].txt+" "+items[1].txt;
+    }else{
+      var dm=rowText.match(/^(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}\s+[a-zéû]{3,5}\.?|[a-zéû]{3,5}\.?\s+\d{1,2})\b/i);
+      if(dm)dateTok=dm[1];
+    }
+    if(!dateTok)continue;
+    var parsedDate=parseFlexDate(dateTok,curDate,refYm);
+    if(parsedDate)curDate=parsedDate;
+
+    // Collect numeric amount items with their X coordinate
+    var numItems=[];
+    items.forEach(function(it){
+      if(it.txt===dateTok)return;
+      if(amtRe.test(it.txt.trim())){
+        var pv=parseFlexAmount(it.txt);
+        if(pv!=null)numItems.push({x:it.x,val:pv,raw:it.txt.trim()});
+      }else{
+        var subAmts=it.txt.match(/[-+(]?\$?\s*\d{1,6}(?:,\d{3})*[.,]\d{2}\s*\$?\)?(?:\s*(?:CR|DR))?/gi);
+        if(subAmts&&subAmts.length){
+          subAmts.forEach(function(sa,si){
+            var pv2=parseFlexAmount(sa);
+            if(pv2!=null)numItems.push({x:it.x+(si*50),val:pv2,raw:sa.trim()});
+          });
+        }
+      }
+    });
+    if(!numItems.length)continue;
+
+    // Separate balance column vs transaction amount(s)
+    var amtTok=null,balTok=null,txType="d";
+    if(xB>0){
+      var nonBal=numItems.filter(function(n){return n.x<xB-28});
+      var balOnly=numItems.filter(function(n){return n.x>=xB-28});
+      if(balOnly.length)balTok=balOnly[balOnly.length-1];
+      if(nonBal.length)amtTok=nonBal[nonBal.length-1];
+    }else if(numItems.length>=2){
+      balTok=numItems[numItems.length-1];
+      amtTok=numItems[numItems.length-2];
+    }else{
+      amtTok=numItems[0];
+    }
+    if(!amtTok||!(Math.abs(amtTok.val)>0))continue;
+
+    var amtVal=Math.abs(amtTok.val);
+    if(balTok!=null&&runBal!=null){
+      var balVal=Math.abs(balTok.val);
+      if(Math.abs((runBal+amtVal)-balVal)<0.03)txType="r";
+      else if(Math.abs((runBal-amtVal)-balVal)<0.03)txType="d";
+      else if(xD>0&&amtTok.x>=xD-28)txType="r";
+      else txType="d";
+      runBal=balVal;
+    }else{
+      if(balTok!=null)runBal=Math.abs(balTok.val);
+      if(xD>0&&amtTok.x>=xD-28)txType="r";
+      else if(amtTok.val<0)txType="d";
+      else if(/\+|CR|d[eé]p[oô]t|deposit|benefit|assist|alloc|paie|salaire|payroll|remboursement|refund/i.test(rowText))txType="r";
+      else txType="d";
+    }
+
+    // Extract description from left/center columns
+    var maxDescX=(xW>0?xW-30:(xD>0?xD-30:350));
+    var descParts=items.filter(function(it){
+      if(it.txt===dateTok)return false;
+      if(it.x>=maxDescX&&amtRe.test(it.txt.trim()))return false;
+      if(numItems.some(function(n){return Math.abs(n.x-it.x)<2&&it.txt.trim()===n.raw}))return false;
+      return true;
+    }).map(function(it){return it.txt});
+    var desc=descParts.join(" ").replace(dateTok,"").trim();
+    desc=cleanBankLabel(desc)||"Opération bancaire";
+
+    if(txType==="d")txType=detectSavingsType(desc,"d");
+    var cat=guessCategory(desc,txType);
+    out.push({date:curDate,type:txType,amount:Math.round(amtVal*100)/100,category:cat,label:desc.slice(0,80)});
+  }
+  return out;
+}
+function parseFreeTextFinance(text,modeHint,fallbackDate,structuredRows){
+  var fb=fallbackDate||fk(new Date());
+  var refYm=detectStatementRef(text);
+  if(refYm&&refYm.full)fb=refYm.full;
+
+  if(structuredRows&&structuredRows.length&&modeHint!=="receipt"){
+    var structItems=parseStructuredBankRows(structuredRows,modeHint,fb,refYm);
+    if(structItems.length>=2||(structItems.length===1&&/(transaction\s+account|withdrawal|retrait|balance\s*\(\$\)|national\s+bank|banque\s+nationale)/i.test(text))){
+      return structItems;
+    }
+  }
+
+  var lines=String(text||"").replace(/\r\n?/g,"\n").split("\n").map(function(l){return l.replace(/\.{4,}/g," ").replace(/\s+/g," ").trim()}).filter(Boolean);
+  if(!lines.length)return[];
+  var full=lines.join("\n");
+
+  var stmtRowDates=full.match(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|(?:jan|f[eé]v|feb|mar|avr|apr|mai|may|juin|jun|juil|jul|ao[uû]|aug|sep|oct|nov|d[eé]c)[a-z.]*\s+\d{1,2}|\d{1,2}\s+(?:jan|f[eé]v|feb|mar|avr|apr|mai|may|juin|jun|juil|jul|ao[uû]|aug|sep|oct|nov|d[eé]c)[a-z.]*)\b/gi)||[];
+  var looksStatement=/\b(withdrawal|retrait|balance\s*\(\$\)|previous\s+balance|balance\s+forward|solde\s+pr[eé]c[eé]dent|transaction\s+account|relev[eé]\s+de\s+compte)\b/i.test(full)||stmtRowDates.length>=4;
+
+  var looksIncomeDoc=modeHint==="income"||(modeHint==="auto"&&!looksStatement&&/(ch[eè]que|cheque|payez\s*[aà]\s*l[' ]ordre|pay\s*to\s*the\s*order|paie\s*nette|salaire\s*net|talon\s*de\s*paie|pay\s*stub|d[eé]p[oô]t\s*direct|direct\s*deposit|avis\s*de\s*d[eé]p[oô]t)/i.test(full));
   /* Chèque ou dépôt de paie (toujours classé en Revenu) */
-  if(looksIncomeDoc){
+  if(looksIncomeDoc&&!looksStatement){
     var incDate=fb;
     for(var d0=0;d0<lines.length;d0++){
       if(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\b(?:jan|f[eé]v|mar|avr|mai|juin|juil|ao[uû]|sep|oct|nov|d[eé]c)/i.test(lines[d0])){
-        incDate=parseFlexDate(lines[d0],fb);break;
+        incDate=parseFlexDate(lines[d0],fb,refYm);break;
       }
     }
     var isPay=/(paie|salaire|pay\s*stub|direct\s*deposit|d[eé]p[oô]t\s*direct|net\s*pay|employeur|r[eé]mun[eé]ration)/i.test(full);
@@ -1573,7 +1746,7 @@ function parseFreeTextFinance(text,modeHint,fallbackDate){
     return[];
   }
 
-  var looksReceipt=modeHint==="receipt"||(modeHint!=="screenshot"&&/\b(total|sous-total|subtotal|tps|tvp|tvq|tvh|tax|interac|pourboire|tip|merci|achat|d[eé]bit|appro?uv[eé]|copie\s+du\s+client|sans\s+signature|relev[eé]\s+de\s+transaction|no\s+trans|no\s+facture)\b/i.test(full)&&(full.match(/\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/g)||[]).length<=2);
+  var looksReceipt=modeHint==="receipt"||(!looksStatement&&modeHint!=="screenshot"&&/\b(total|sous-total|subtotal|tps|tvp|tvq|tvh|tax|interac|pourboire|tip|merci|achat|d[eé]bit|appro?uv[eé]|copie\s+du\s+client|sans\s+signature|relev[eé]\s+de\s+transaction|no\s+trans|no\s+facture)\b/i.test(full)&&stmtRowDates.length<=2);
   if(looksReceipt){
     var merchant="";
     for(var i=0;i<Math.min(8,lines.length);i++){
@@ -1586,7 +1759,7 @@ function parseFreeTextFinance(text,modeHint,fallbackDate){
     var recDate=fb;
     for(var j=0;j<lines.length;j++){
       if(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\b(?:jan|f[eé]v|mar|avr|mai|juin|juil|ao[uû]|sep|oct|nov|d[eé]c)/i.test(lines[j])){
-        recDate=parseFlexDate(lines[j],fb);break;
+        recDate=parseFlexDate(lines[j],fb,refYm);break;
       }
     }
     var bestTotal=0,fallbackMax=0;
@@ -1610,30 +1783,61 @@ function parseFreeTextFinance(text,modeHint,fallbackDate){
     }
   }
 
-  /* Mode relevé texte / capture écran (jour ou semaine) */
-  var curDate=fb,out=[],pendingLabel="";
+  /* Mode relevé texte / capture écran (avec prise en charge MON DD et colonne solde) */
+  var curDate=fb,out=[],pendingLabel="",runBalText=null;
+  var monthRe="(?:janv?|f[eé]vr?|feb|mars?|avr|apr|mai|may|juin|jun|juil|jul|ao[uû]t?|aug|sept?|oct|nov|d[eé]c)\\.?";
+  var fullDateRe=new RegExp("\\b(\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}|\\d{1,2}\\s+"+monthRe+"(?:\\s+\\d{2,4})?|"+monthRe+"\\s+\\d{1,2}(?:,?\\s*\\d{2,4})?|aujourd[' ]?hui|hier|today|yesterday)\\b","i");
   for(var k=0;k<lines.length;k++){
     var ln=lines[k];
-    if(/^(solde|balance|disponible|en attente|op[eé]rations|transactions|compte|ch[eè]ques|[eé]pargne)/i.test(ln)&&!/\d[.,]\d{2}/.test(ln))continue;
+    if(/\b(previous\s+balance|solde\s+(?:pr[eé]c[eé]dent|ant[eé]rieur|report[eé])|balance\s+forward)\b/i.test(ln)){
+      var pm=ln.match(/\d{1,6}(?:,\d{3})*[.,]\d{2}/g);
+      if(pm&&pm.length)runBalText=Math.abs(parseFlexAmount(pm[pm.length-1])||0);
+      pendingLabel="";continue;
+    }
+    if(isStatementHeaderOrSummary(ln)){pendingLabel="";continue}
+    if(/^(solde|balance|disponible|en attente|op[eé]rations|transactions|compte|ch[eè]ques|[eé]pargne|date\s+description)/i.test(ln)&&!/\d[.,]\d{2}/.test(ln))continue;
     if(/\b(solde|balance)\b/i.test(ln)&&ln.length<28)continue;
-    var hasFullDate=/\b(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}\s+[a-zéû]{3,5}\.?(?:\s+\d{2,4})?|aujourd[' ]?hui|hier|today|yesterday)\b/i.test(ln);
-    var ams2=ln.match(/[-+(]?\s*\$?\s*\d{1,5}(?:[ \u00A0,.]\d{3})*[.,]\d{2}\s*\$?\)?(?:\s*(?:CR|DR))?/gi);
-    if(hasFullDate){
-      var nd=parseFlexDate(ln,curDate);
+    var dmMatch=ln.match(fullDateRe);
+    var ams2=ln.match(/[-+(]?\s*\$?\s*\d{1,6}(?:[ \u00A0,.]\d{3})*[.,]\d{2}\s*\$?\)?(?:\s*(?:CR|DR))?/gi);
+    if(dmMatch){
+      var nd=parseFlexDate(dmMatch[0],curDate,refYm);
       if(nd)curDate=nd;
       if(!ams2){pendingLabel="";continue}
     }
     if(!ams2){
-      if(ln.length>=3&&!/^[\d\s:]+$/.test(ln))pendingLabel=ln;
+      if(ln.length>=3&&!/^[\d\s:.-]+$/.test(ln))pendingLabel=ln;
       continue;
     }
-    var rawA=ams2[ams2.length-1],pv=parseFlexAmount(rawA);
+    if(looksStatement&&!dmMatch&&ams2.length<2){pendingLabel="";continue}
+
+    var rawA=ams2[ams2.length-1],rawBal=null,pv=parseFlexAmount(rawA),balV=null,type="d";
+    if(ams2.length>=2&&(looksStatement||runBalText!=null)){
+      rawBal=ams2[ams2.length-1];
+      rawA=ams2[ams2.length-2];
+      pv=parseFlexAmount(rawA);
+      balV=Math.abs(parseFlexAmount(rawBal)||0);
+      if(pv!=null&&runBalText!=null){
+        var apv=Math.abs(pv);
+        if(Math.abs((runBalText+apv)-balV)<0.03)type="r";
+        else if(Math.abs((runBalText-apv)-balV)<0.03)type="d";
+        else type=(/\+|CR|d[eé]p[oô]t|deposit|benefit|assist|paie|salaire|virement\s*re[cç]u|remboursement/i.test(ln))?"r":"d";
+      }else{
+        type=(pv>0&&(/\+|CR|d[eé]p[oô]t|deposit|benefit|assist|paie|salaire|virement\s*re[cç]u|remboursement/i.test(ln)))?"r":"d";
+      }
+      runBalText=balV;
+    }else{
+      type=(pv>0&&(/\+|CR|d[eé]p[oô]t|deposit|paie|salaire|virement\s*re[cç]u|remboursement/i.test(ln)))?"r":"d";
+    }
     if(!(pv&&Math.abs(pv)>0))continue;
-    var type=pv>0&&(/\+|CR|d[eé]p[oô]t|paie|salaire|virement\s*re[cç]u|remboursement/i.test(ln))?"r":"d";
-    var cleanLbl=ln.replace(rawA,"").replace(/\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/g,"").replace(/\s+/g," ").trim();
-    if((!cleanLbl||cleanLbl.length<2)&&pendingLabel)cleanLbl=pendingLabel;
+
+    var cleanLbl=ln.replace(rawA,"");
+    if(rawBal)cleanLbl=cleanLbl.replace(rawBal,"");
+    if(dmMatch)cleanLbl=cleanLbl.replace(dmMatch[0],"");
+    cleanLbl=cleanBankLabel(cleanLbl);
+    if((!cleanLbl||cleanLbl.length<2)&&pendingLabel)cleanLbl=cleanBankLabel(pendingLabel);
     pendingLabel="";
     if(!cleanLbl)cleanLbl="Opération relevé";
+    if(type==="d")type=detectSavingsType(cleanLbl,"d");
     out.push({date:curDate,type:type,amount:Math.abs(pv),category:guessCategory(cleanLbl,type),label:cleanLbl.slice(0,80)});
   }
   return out;
@@ -1644,17 +1848,20 @@ function isDuplicateTx(c){
     return t.d===c.date&&t.t===c.type&&Math.abs((+t.a||0)-(+c.amount||0))<0.02;
   });
 }
+function normTxType(t){return t==="r"?"r":(t==="s"?"s":"d")}
 function setImpRows(items,preserveExisting){
   var mapped=items.map(function(it){
-    var t=it.type==="r"?"r":"d";
-    var cat=t==="r"?"Revenu":(CATS.indexOf(it.category)>=0?it.category:guessCategory(it.label,t));
+    var t=normTxType(it.type);
+    var lbl=cleanBankLabel(String(it.label||"").trim()).slice(0,80);
+    if(t==="d")t=detectSavingsType(lbl,"d");
+    var cat=t==="r"?"Revenu":(t==="s"?"Économies":(CATS.indexOf(it.category)>=0?it.category:guessCategory(lbl,"d")));
     var row={
       keep:true,
       date:/^\d{4}-\d{2}-\d{2}$/.test(String(it.date||""))?it.date:fk(new Date()),
       type:t,
       amount:Math.round((+it.amount||0)*100)/100,
       category:cat,
-      label:String(it.label||"").trim().slice(0,80)
+      label:lbl
     };
     row.dup=isDuplicateTx(row);
     if(row.dup)row.keep=false;
@@ -1694,18 +1901,19 @@ function renderImpRows(){
 
     var f=el("div","imp-fields");
     var selT=document.createElement("select");
-    [["d","Dépense"],["r","Revenu"]].forEach(function(p){var o=el("option",0,p[1]);o.value=p[0];selT.appendChild(o)});
+    [["d","Dépense"],["r","Dépôt / Revenu"],["s","Économie"]].forEach(function(p){var o=el("option",0,p[1]);o.value=p[0];selT.appendChild(o)});
     selT.value=r.type;
     var selC=document.createElement("select");
     function syncCatOpts(){
       selC.textContent="";
       if(r.type==="r"){var o=el("option",0,"Revenu");o.value="Revenu";selC.appendChild(o);selC.value="Revenu"}
+      else if(r.type==="s"){var os=el("option",0,"Économies");os.value="Économies";selC.appendChild(os);selC.value="Économies"}
       else{CATS.forEach(function(c){var o=el("option",0,c);o.value=c;selC.appendChild(o)});selC.value=CATS.indexOf(r.category)>=0?r.category:"Autre"}
     }
     syncCatOpts();
     selT.onchange=function(){
       r.type=this.value;
-      r.category=r.type==="r"?"Revenu":guessCategory(r.label,"d");
+      r.category=r.type==="r"?"Revenu":(r.type==="s"?"Économies":guessCategory(r.label,"d"));
       syncCatOpts();
       r.dup=isDuplicateTx(r);
       item.classList.toggle("dup",r.dup);
@@ -1761,7 +1969,6 @@ function loadPdfJs(){
     s.src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
     s.onload=function(){
       if(window.pdfjsLib){
-        try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"}catch(e){}
         res(window.pdfjsLib);
       }else rej(new Error("Lecteur PDF indisponible"));
     };
@@ -1770,45 +1977,193 @@ function loadPdfJs(){
   });
   return pdfPromise;
 }
-function extractPdfLocal(file){
-  return Promise.all([loadPdfJs(),file.arrayBuffer()]).then(function(res){
-    var pdfjs=res[0],bytes=new Uint8Array(res[1]);
-    var task=pdfjs.getDocument({data:bytes,disableWorker:false});
-    return task.promise.catch(function(){
-      return pdfjs.getDocument({data:bytes,disableWorker:true}).promise;
-    }).then(function(doc){
-      var total=Math.min(doc.numPages||1,25),allLines=[];
-      function readPage(num){
-        if(num>total)return Promise.resolve();
-        return doc.getPage(num).then(function(page){
-          return page.getTextContent().then(function(tc){
-            var rows={};
-            (tc.items||[]).forEach(function(it){
-              var txt=String(it.str||"").trim();
-              if(!txt)return;
-              var y=Math.round(((it.transform&&it.transform[5])||0)/4)*4;
-              var x=(it.transform&&it.transform[4])||0;
-              if(!rows[y])rows[y]=[];
-              rows[y].push({x:x,txt:txt});
-            });
-            Object.keys(rows).map(Number).sort(function(a,b){return b-a}).forEach(function(y){
-              var line=rows[y].sort(function(a,b){return a.x-b.x}).map(function(o){return o.txt}).join(" ").replace(/\s+/g," ").trim();
-              if(line)allLines.push(line);
-            });
-          });
-        }).then(function(){return readPage(num+1)});
+function decompressPdfStream(rawU8){
+  if(typeof DecompressionStream!=="function")return Promise.resolve(null);
+  function runFmt(fmt){
+    try{
+      var ds=new DecompressionStream(fmt),w=ds.writable.getWriter();
+      w.write(rawU8);w.close();
+      return new Response(ds.readable).arrayBuffer().then(function(ab){return new Uint8Array(ab)}).catch(function(){return null});
+    }catch(e){return Promise.resolve(null)}
+  }
+  return runFmt("deflate").then(function(out){return out||runFmt("deflate-raw")});
+}
+function decodePdfLiteral(str){
+  var out="";
+  for(var i=0;i<str.length;i++){
+    var ch=str[i];
+    if(ch==="\\"){
+      var n=str[++i];
+      if(n==="n")out+="\n";
+      else if(n==="r")out+="\r";
+      else if(n==="t")out+="\t";
+      else if(n==="b")out+="\b";
+      else if(n==="f")out+="\f";
+      else if(n>="0"&&n<="7"){
+        var oct=n;
+        if(str[i+1]>="0"&&str[i+1]<="7")oct+=str[++i];
+        if(str[i+1]>="0"&&str[i+1]<="7")oct+=str[++i];
+        out+=String.fromCharCode(parseInt(oct,8));
+      }else if(n==="\r"){if(str[i+1]==="\n")i++}
+      else if(n==="\n"){}
+      else if(n!=null)out+=n;
+    }else out+=ch;
+  }
+  return out;
+}
+function decodePdfHex(hex){
+  var h=hex.replace(/\s+/g,"");
+  if(h.length%2)h+="0";
+  var bytes=[];
+  for(var i=0;i<h.length;i+=2)bytes.push(parseInt(h.slice(i,i+2),16)||0);
+  if(bytes.length>=2&&bytes[0]===0xFE&&bytes[1]===0xFF){
+    var u16="";
+    for(var j=2;j+1<bytes.length;j+=2)u16+=String.fromCharCode((bytes[j]<<8)|bytes[j+1]);
+    return u16;
+  }
+  return bytes.map(function(b){return String.fromCharCode(b)}).join("");
+}
+function parsePdfContentOps(src,pageNum){
+  var len=src.length,i=0,toks=[],items=[],lmX=0,lmY=0,tx=0,ty=0,tl=0;
+  function readLit(){
+    i++;var depth=1,buf="";
+    while(i<len&&depth>0){
+      var c=src[i++];
+      if(c==="\\"){buf+="\\"+(src[i]||"");i++}
+      else if(c==="("){depth++;buf+=c}
+      else if(c===")"){depth--;if(depth>0)buf+=c}
+      else buf+=c;
+    }
+    return{t:"s",v:decodePdfLiteral(buf)};
+  }
+  function pushText(str){
+    var s=String(str||"").replace(/\s+/g," ").trim();
+    if(!s||/^[.\-_=·•*]{3,}$/.test(s))return;
+    items.push({page:pageNum,x:Math.round(tx*10)/10,y:Math.round(ty*10)/10,txt:s});
+  }
+  while(i<len){
+    var ch=src[i];
+    if(ch===" "||ch==="\t"||ch==="\r"||ch==="\n"||ch==="\f"||ch==="\0"){i++;continue}
+    if(ch==="%"){while(i<len&&src[i]!=="\n"&&src[i]!=="\r")i++;continue}
+    if(ch==="("){toks.push(readLit());continue}
+    if(ch==="<"){
+      if(src[i+1]==="<"){i+=2;toks.push({t:"op",v:"<<"});continue}
+      i++;var hx="";while(i<len&&src[i]!==">")hx+=src[i++];i++;
+      toks.push({t:"s",v:decodePdfHex(hx)});continue;
+    }
+    if(ch===">"&&src[i+1]===">"){i+=2;toks.push({t:"op",v:">>"});continue}
+    if(ch==="["){
+      i++;var arr=[];
+      while(i<len&&src[i]!=="]"){
+        var c2=src[i];
+        if(c2===" "||c2==="\t"||c2==="\r"||c2==="\n"){i++;continue}
+        if(c2==="(")arr.push(readLit().v);
+        else if(c2==="<"){i++;var h2="";while(i<len&&src[i]!==">")h2+=src[i++];i++;arr.push(decodePdfHex(h2))}
+        else{var nbuf="";while(i<len&&src[i]!==" "&&src[i]!=="\t"&&src[i]!=="\r"&&src[i]!=="\n"&&src[i]!=="("&&src[i]!=="<"&&src[i]!=="]")nbuf+=src[i++];if(nbuf&&parseFloat(nbuf)<-180)arr.push(" ")}
       }
-      return readPage(1).then(function(){
-        var text=allLines.join("\n").trim();
-        if(text.length>=25)return{text:text,pageImage:"",pages:doc.numPages};
-        return doc.getPage(1).then(function(page){
-          var vp0=page.getViewport({scale:1}),sc=Math.min(2.2,1700/Math.max(vp0.width,vp0.height,1));
-          var vp=page.getViewport({scale:sc}),c=document.createElement("canvas");
-          c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
-          return page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise.then(function(){
-            return{text:"",pageImage:c.toDataURL("image/jpeg",0.88),pages:doc.numPages};
+      if(src[i]==="]")i++;
+      toks.push({t:"arr",v:arr.join("")});continue;
+    }
+    if(ch==="/" ){var nm="/";i++;while(i<len&&!/[\s<>\[\]()/{}%]/.test(src[i]))nm+=src[i++];toks.push({t:"n",v:nm});continue}
+    var w="";while(i<len&&!/[\s<>\[\]()/{}%]/.test(src[i]))w+=src[i++];
+    if(!isNaN(parseFloat(w))&&/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(w)){toks.push({t:"num",v:parseFloat(w)});continue}
+    if(w==="BT"){lmX=0;lmY=0;tx=0;ty=0;toks.length=0}
+    else if(w==="ET"){toks.length=0}
+    else if(w==="Tm"&&toks.length>=6){var f=toks[toks.length-1].v,e=toks[toks.length-2].v;if(typeof e==="number"&&typeof f==="number"){lmX=e;lmY=f;tx=e;ty=f}toks.length=0}
+    else if((w==="Td"||w==="TD")&&toks.length>=2){var dy=toks[toks.length-1].v,dx=toks[toks.length-2].v;if(typeof dx==="number"&&typeof dy==="number"){if(w==="TD")tl=-dy;lmX+=dx;lmY+=dy;tx=lmX;ty=lmY}toks.length=0}
+    else if(w==="TL"&&toks.length>=1){if(typeof toks[toks.length-1].v==="number")tl=toks[toks.length-1].v;toks.length=0}
+    else if(w==="T*"){lmY-=tl;tx=lmX;ty=lmY;toks.length=0}
+    else if(w==="Tj"||w==="TJ"||w==="'"||w==='"'){
+      if(w==="'"||w==='"'){lmY-=tl;tx=lmX;ty=lmY}
+      var last=toks[toks.length-1];
+      if(last&&(last.t==="s"||last.t==="arr"))pushText(last.v);
+      toks.length=0;
+    }else if(w==="q"||w==="Q"||w==="re"||w==="f"||w==="S"||w==="Do"){toks.length=0}
+  }
+  return items;
+}
+function extractPdfBuiltin(arrayBuffer){
+  var bytes=new Uint8Array(arrayBuffer),rawStr="";
+  for(var c=0;c<bytes.length;c+=32768)rawStr+=String.fromCharCode.apply(null,bytes.subarray(c,Math.min(bytes.length,c+32768)));
+  var streams=[],re=/stream(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream/g,m;
+  while((m=re.exec(rawStr))){
+    var sStart=m.index+m[0].indexOf(m[1]),sLen=m[1].length;
+    if(sLen>10)streams.push(bytes.subarray(sStart,sStart+sLen));
+  }
+  var pageIdx=0,allRows=[],allLines=[];
+  return streams.reduce(function(p,u8){
+    return p.then(function(){
+      var head="";for(var k=0;k<Math.min(120,u8.length);k++)head+=String.fromCharCode(u8[k]);
+      var decPromise=/\b(?:BT|Td|Tm|TJ|Tj)\b/.test(head)?Promise.resolve(u8):decompressPdfStream(u8);
+      return decPromise.then(function(dec){
+        if(!dec)return;
+        var txt="";for(var k=0;k<dec.length;k+=32768)txt+=String.fromCharCode.apply(null,dec.subarray(k,Math.min(dec.length,k+32768)));
+        if(txt.indexOf("Tj")<0&&txt.indexOf("TJ")<0)return;
+        var items=parsePdfContentOps(txt,pageIdx++);
+        if(!items.length)return;
+        var byY={};
+        items.forEach(function(it){
+          var yb=Math.round(it.y/2)*2;
+          if(!byY[yb])byY[yb]=[];
+          byY[yb].push({x:it.x,txt:it.txt});
+        });
+        Object.keys(byY).map(Number).sort(function(a,b){return b-a}).forEach(function(y){
+          var rowItems=byY[y].sort(function(a,b){return a.x-b.x});
+          var line=rowItems.map(function(o){return o.txt}).join(" ").replace(/\s+/g," ").trim();
+          if(line){allRows.push({y:y,items:rowItems,text:line});allLines.push(line)}
+        });
+      });
+    });
+  },Promise.resolve()).then(function(){
+    var fullText=allLines.join("\n").trim();
+    var alphaCount=(fullText.match(/[A-Za-z0-9]/g)||[]).length;
+    var weirdCount=(fullText.match(/[^\x20-\x7E\xA0-\xFF\r\n]/g)||[]).length;
+    if(alphaCount>=25&&weirdCount<alphaCount*0.25)return{text:fullText,rows:allRows,pageImage:""};
+    return{text:"",rows:[],pageImage:""};
+  });
+}
+function extractPdfLocal(file){
+  return file.arrayBuffer().then(function(ab){
+    return extractPdfBuiltin(ab).then(function(built){
+      if(built.text&&built.text.length>=25)return built;
+      return loadPdfJs().then(function(pdfjs){
+        var bytes=new Uint8Array(ab);
+        return pdfjs.getDocument({data:bytes,disableWorker:true}).promise.then(function(doc){
+          var total=Math.min(doc.numPages||1,25),allLines=[],allRows=[];
+          function readPage(num){
+            if(num>total)return Promise.resolve();
+            return doc.getPage(num).then(function(page){
+              return page.getTextContent().then(function(tc){
+                var rows={};
+                (tc.items||[]).forEach(function(it){
+                  var txt=String(it.str||"").trim();
+                  if(!txt||/^[.\-_=·•*]{3,}$/.test(txt))return;
+                  var y=Math.round(((it.transform&&it.transform[5])||0)/2)*2;
+                  var x=(it.transform&&it.transform[4])||0;
+                  if(!rows[y])rows[y]=[];
+                  rows[y].push({x:x,txt:txt});
+                });
+                Object.keys(rows).map(Number).sort(function(a,b){return b-a}).forEach(function(y){
+                  var rowItems=rows[y].sort(function(a,b){return a.x-b.x});
+                  var line=rowItems.map(function(o){return o.txt}).join(" ").replace(/\s+/g," ").trim();
+                  if(line){allRows.push({y:y,items:rowItems,text:line});allLines.push(line)}
+                });
+              });
+            }).then(function(){return readPage(num+1)});
+          }
+          return readPage(1).then(function(){
+            var text=allLines.join("\n").trim();
+            if(text.length>=25)return{text:text,rows:allRows,pageImage:"",pages:doc.numPages};
+            return doc.getPage(1).then(function(page){
+              var vp0=page.getViewport({scale:1}),sc=Math.min(2.2,1700/Math.max(vp0.width,vp0.height,1));
+              var vp=page.getViewport({scale:sc}),c=document.createElement("canvas");
+              c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
+              return page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise.then(function(){
+                return{text:"",rows:[],pageImage:c.toDataURL("image/jpeg",0.88),pages:doc.numPages};
+              });
+            }).catch(function(){return{text:"",rows:[],pageImage:"",pages:doc.numPages}});
           });
-        }).catch(function(){return{text:"",pageImage:"",pages:doc.numPages}});
+        });
       });
     });
   });
@@ -1816,9 +2171,10 @@ function extractPdfLocal(file){
 var lastAutoTx=null;
 function normalizeScannedItems(items,forceIncome){
   return(items||[]).map(function(it){
-    var t=forceIncome?"r":(it.type==="r"?"r":"d");
-    var lbl=String(it.label||(t==="r"?"Chèque / Dépôt de paie":"Opération scannée")).trim().slice(0,80);
-    var cat=t==="r"?"Revenu":(CATS.indexOf(it.category)>=0?it.category:guessCategory(lbl,"d"));
+    var t=forceIncome?"r":normTxType(it.type);
+    var lbl=cleanBankLabel(String(it.label||(t==="r"?"Chèque / Dépôt de paie":(t==="s"?"Économie":"Opération scannée"))).trim()).slice(0,80);
+    if(t==="d")t=detectSavingsType(lbl,"d");
+    var cat=t==="r"?"Revenu":(t==="s"?"Économies":(CATS.indexOf(it.category)>=0?it.category:guessCategory(lbl,"d")));
     return{
       date:/^\d{4}-\d{2}-\d{2}$/.test(String(it.date||""))?it.date:fk(new Date()),
       type:t,
@@ -1859,16 +2215,17 @@ function autoApplyScannedTxs(items,modeHint,docType,summary){
     save();
     renderF();
     var allIncome=created.every(function(tx){return tx.t==="r"});
+    var allSavings=created.every(function(tx){return tx.t==="s"});
     var box=$("impauto"),tit=$("impautotit");
     box.classList.toggle("exp",!allIncome);
     tit.style.color=allIncome?"var(--ok)":"var(--ac)";
-    tit.textContent=allIncome?"Revenu ajouté automatiquement":("Dépense classée dans « "+created[0].c+" »");
+    tit.textContent=allIncome?"Revenu ajouté automatiquement":(allSavings?"Économie ajoutée automatiquement":("Dépense classée dans « "+created[0].c+" »"));
     $("imprev").classList.add("hide");
     box.classList.remove("hide");
     $("impst").textContent=summary||"";
     $("impautomsg").textContent=created.map(function(tx){
-      var sign=tx.t==="r"?"+":"−";
-      var catTag=tx.t==="r"?"Revenu":tx.c;
+      var sign=tx.t==="r"?"+":(tx.t==="s"?"":"−");
+      var catTag=tx.t==="r"?"Revenu":(tx.t==="s"?"Économies":tx.c);
       return tx.n+" ["+catTag+"] : "+sign+money(tx.a)+" ("+pk(tx.d).toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})+")";
     }).join(" · ");
   });
@@ -1904,16 +2261,19 @@ function runLocalOcr(dataUrl,modeHint,prefixMsg){
   });
 }
 function runLocalPdfFallback(file,modeHint,prefixMsg){
-  $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Extraction locale du PDF en cours…";
+  $("impst").textContent=(prefixMsg?prefixMsg+" — ":"")+"Extraction du PDF sur l’appareil en cours…";
   $("imploc").classList.add("hide");
   return extractPdfLocal(file).then(function(pdfRes){
     if(pdfRes.text){
-      var items=parseFreeTextFinance(pdfRes.text,modeHint,fk(new Date()));
+      var items=parseFreeTextFinance(pdfRes.text,modeHint,fk(new Date()),pdfRes.rows);
       if(items.length){
         var guessedDoc=(items.length===1&&items[0].type==="r")?"pay_deposit":(items.length===1?"receipt":"statement");
-        var okMsg=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale du PDF : classé et ajouté automatiquement.";
+        var okMsg=(prefixMsg?prefixMsg+" · ":"")+"PDF importé et classé automatiquement.";
         if(autoApplyScannedTxs(items,modeHint,guessedDoc,okMsg))return;
-        $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+items.length+" opération(s) extraite(s) du PDF (« "+file.name+" »). Vérifie les catégories.";
+        var nDep=items.filter(function(x){return x.type==="d"}).length;
+        var nInc=items.filter(function(x){return x.type==="r"}).length;
+        var nSav=items.filter(function(x){return x.type==="s"}).length;
+        $("impst").textContent=(prefixMsg?prefixMsg+" — ":"")+items.length+" opération(s) extraite(s) (« "+file.name+" » : "+nDep+" dépense(s), "+nInc+" dépôt(s)"+(nSav?", "+nSav+" économie(s)":"")+").";
         setImpRows(items,false);
         return;
       }
@@ -1945,18 +2305,13 @@ function analyzePdfImport(file,modeHint){
   $("impimg").src="";
   $("imppdf").textContent="📄 "+file.name+" ("+Math.max(1,Math.round(file.size/1024))+" Ko)";
   $("imppdf").classList.remove("hide");
-  $("impimgnote").textContent="Document PDF prêt pour l’analyse Gemini (relevé bancaire ou fiche de paie).";
+  $("impimgnote").textContent="Document PDF prêt pour l’analyse (relevé bancaire, fiche de paie, dépenses, dépôts et économies).";
   $("impattach").checked=false;
   $("impattachwrap").classList.add("hide");
   $("impprev").classList.remove("hide");
   $("imprev").classList.remove("hide");
 
   if(!canUseServerAnalyze()){
-    if(!navigator.onLine){
-      $("impst").textContent="Mode hors ligne : la lecture PDF nécessite Gemini ou le lecteur PDF en ligne.";
-      setImpRows(modeHint==="income"?[{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Fiche de paie"}]:[],false);
-      return;
-    }
     return runLocalPdfFallback(file,modeHint);
   }
 
@@ -1986,10 +2341,7 @@ function analyzePdfImport(file,modeHint){
         var docType=(res.body&&res.body.docType)||"";
         var summary=(res.body&&res.body.summary)||"";
         if(!txs.length){
-          if(navigator.onLine)return runLocalPdfFallback(file,modeHint,"Gemini n’a détecté aucune ligne");
-          $("impst").textContent="Aucune opération détectée dans ce PDF.";
-          setImpRows([],false);
-          return;
+          return runLocalPdfFallback(file,modeHint,"Gemini n’a détecté aucune ligne");
         }
         if(autoApplyScannedTxs(txs,modeHint,docType,summary))return;
         $("impst").textContent=(summary?summary+" · ":"")+txs.length+" opération(s) détectée(s) dans le PDF.";
@@ -1999,14 +2351,10 @@ function analyzePdfImport(file,modeHint){
       }else{
         var msg=(res.body&&res.body.error)||("Erreur serveur HTTP "+res.status);
         var shortErr=/high demand|UNAVAILABLE|overloaded/i.test(msg)?"Gemini temporairement surchargé":msg;
-        if(navigator.onLine)return runLocalPdfFallback(file,modeHint,shortErr);
-        $("impst").textContent=shortErr;
-        setImpRows([],false);
+        return runLocalPdfFallback(file,modeHint,shortErr);
       }
     }).catch(function(){
-      if(navigator.onLine)return runLocalPdfFallback(file,modeHint,"Serveur Gemini injoignable");
-      $("impst").textContent="Serveur d’analyse injoignable hors ligne.";
-      setImpRows([],false);
+      return runLocalPdfFallback(file,modeHint,"Serveur Gemini injoignable");
     });
   };
   rd.readAsDataURL(file);
@@ -2099,38 +2447,47 @@ function analyzeImageImport(file,modeHint){
   });
 }
 function organizeLocalExpenses(){
-  var changed=0;
+  var changed=0,totD=0,totR=0,totS=0,cats={};
   S.tx.forEach(function(t){
-    if(!inM(t.d)||t.t!=="d")return;
-    var g=guessCategory(t.n,"d");
-    if(g&&g!=="Autre"&&t.c==="Autre"){t.c=g;changed++}
+    if(!inM(t.d))return;
+    var cl=cleanBankLabel(t.n);
+    if(cl&&cl!==t.n){t.n=cl;changed++}
+    if(t.t==="d"){
+      if(detectSavingsType(t.n,"d")==="s"){t.t="s";t.c="Économies";changed++}
+      else{
+        var g=guessCategory(t.n,"d");
+        if(g&&g!=="Autre"&&t.c==="Autre"){t.c=g;changed++}
+      }
+    }
+    if(t.t==="r"){totR+=t.a}
+    else if(t.t==="s"){totS+=t.a}
+    else{totD+=t.a;cats[t.c]=(cats[t.c]||0)+t.a}
   });
   if(changed){save();renderF()}
-  return changed;
+  var topCat=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a]})[0]||"";
+  return{changed:changed,summary:"Dépenses "+money(totD)+" · Dépôts "+money(totR)+" · Économies "+money(totS)+(topCat?" · Poste #1 : "+topCat+" ("+money(cats[topCat])+")":"")};
 }
 function organizeExpensesWithGemini(){
   var btn=$("qorg"),st=$("qorgst");
-  var monthExp=S.tx.filter(function(t){return inM(t.d)&&t.t==="d"});
+  var monthTx=S.tx.filter(function(t){return inM(t.d)});
   st.classList.remove("hide");
-  if(!monthExp.length){
-    st.textContent="Aucune dépense à organiser pour ce mois-ci.";
+  if(!monthTx.length){
+    st.textContent="Aucune opération à organiser pour ce mois-ci.";
     return;
   }
   if(!canUseServerAnalyze()){
-    var locN=organizeLocalExpenses();
-    st.textContent=locN
-      ?("✨ "+locN+" dépense(s) classée(s) localement selon vos règles.")
-      :"Toutes les dépenses du mois ont déjà leur catégorie (Gemini serveur requis pour réorganisation IA).";
+    var loc=organizeLocalExpenses();
+    st.textContent=(loc.changed?"✨ "+loc.changed+" opération(s) organisée(s) localement · ":"")+loc.summary;
     return;
   }
   btn.disabled=true;btn.textContent="Analyse Gemini…";
-  st.textContent="Gemini organise vos "+monthExp.length+" dépense(s) par catégorie…";
+  st.textContent="Gemini organise vos "+monthTx.length+" opération(s) (dépenses, dépôts, économies, catégories)…";
   fetch("/api/analyze-finance",{
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body:JSON.stringify({
       mode:"organize",
-      items:monthExp.map(function(t){return{id:t.id,label:t.n,amount:t.a,category:t.c}})
+      items:monthTx.map(function(t){return{id:t.id,type:t.t,label:t.n,amount:t.a,category:t.c}})
     })
   }).then(function(r){
     return r.json().catch(function(){return{}}).then(function(body){return{status:r.status,ok:r.ok,body:body}});
@@ -2141,30 +2498,32 @@ function organizeExpensesWithGemini(){
       ups.forEach(function(u){if(u&&u.id)byId[u.id]=u});
       var changed=0;
       S.tx.forEach(function(t){
-        if(t.t!=="d")return;
+        if(!inM(t.d))return;
         var u=byId[t.id];if(!u)return;
-        var newCat=CATS.indexOf(u.category)>=0?u.category:t.c;
-        var newLbl=u.cleanLabel?String(u.cleanLabel).trim().slice(0,80):t.n;
-        if(newCat!==t.c||newLbl!==t.n){
+        var newType=u.type?normTxType(u.type):t.t;
+        var newCat=newType==="r"?"Revenu":(newType==="s"?"Économies":(CATS.indexOf(u.category)>=0?u.category:t.c));
+        var newLbl=u.cleanLabel?cleanBankLabel(u.cleanLabel).slice(0,80):t.n;
+        if(newType!==t.t||newCat!==t.c||newLbl!==t.n){
+          t.t=newType;
           t.c=newCat;
           if(newLbl)t.n=newLbl;
-          rememberCatRule(t.n,t.c,"d");
+          rememberCatRule(t.n,t.c,t.t);
           changed++;
         }
       });
       if(changed){save();renderF()}
-      st.textContent=changed
-        ?("✨ "+changed+" dépense(s) organisée(s) avec Gemini.")
-        :"Toutes vos dépenses du mois sont déjà dans la bonne catégorie.";
+      var sumMsg=(res.body&&res.body.summary)||"";
+      st.textContent=(changed?"✨ "+changed+" opération(s) organisée(s) avec Gemini.":"Toutes les opérations sont déjà bien classées.")+(sumMsg?" "+sumMsg:"");
     }else{
-      var locN=organizeLocalExpenses();
+      var loc=organizeLocalExpenses();
       var err=(res.body&&res.body.error)||("Erreur HTTP "+res.status);
-      st.textContent=err+(locN?" ("+locN+" classée(s) avec vos règles locales).":"");
+      var shortErr=/high demand|UNAVAILABLE|overloaded/i.test(err)?"Gemini temporairement surchargé":"Gemini indisponible ("+err+")";
+      st.textContent=shortErr+" — classé localement ("+loc.changed+" maj) · "+loc.summary;
     }
   }).catch(function(){
     btn.disabled=false;btn.textContent="✨ Organiser (Gemini)";
-    var locN=organizeLocalExpenses();
-    st.textContent="Serveur Gemini injoignable"+(locN?" ("+locN+" dépense(s) classée(s) localement).":".");
+    var loc=organizeLocalExpenses();
+    st.textContent="Serveur Gemini injoignable — classé localement · "+loc.summary;
   });
 }
 function openImportModal(mode){
@@ -2182,7 +2541,7 @@ function openImportModal(mode){
     ?"Photo / PDF Chèque, Paie ou Reçu (Gemini)"
     :(m==="income"?"Photo / PDF d’un chèque ou fiche de paie":"Photo / PDF Gemini, relevé, chèque ou reçu");
   $("impst").textContent=m==="auto"
-    ?"Prends ou envoie une photo ou un PDF (chèque, fiche de paie, reçu ou relevé) : Gemini classe les dépenses ou ajoute les revenus automatiquement."
+    ?"Prends ou envoie une photo ou un PDF (chèque, fiche de paie, reçu ou relevé) : Gemini classe les dépenses, dépôts, économies ou ajoute les revenus."
     :(m==="income"
       ?"Prends en photo un chèque ou envoie la photo / le PDF de ta fiche de paie : il sera ajouté automatiquement aux revenus."
       :"Choisis un PDF (relevé bancaire ou fiche de paie), une photo (chèque, reçu, capture) ou un fichier CSV/OFX/texte.");
@@ -2265,9 +2624,10 @@ $("impapply").onclick=function(){
     var newest="";
     chosen.forEach(function(r){
       var dStr=/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:fk(new Date());
-      var cat=r.type==="r"?"Revenu":(CATS.indexOf(r.category)>=0?r.category:"Autre");
+      var tNorm=normTxType(r.type);
+      var cat=tNorm==="r"?"Revenu":(tNorm==="s"?"Économies":(CATS.indexOf(r.category)>=0?r.category:"Autre"));
       var lbl=(r.label||cat).trim().slice(0,80);
-      var o={id:uid(),d:dStr,t:r.type==="r"?"r":"d",a:Math.round(r.amount*100)/100,c:cat,n:lbl};
+      var o={id:uid(),d:dStr,t:tNorm,a:Math.round(r.amount*100)/100,c:cat,n:lbl};
       if(receiptId)o.pid=receiptId;
       S.tx.push(o);
       if(learn)rememberCatRule(lbl,cat,o.t);
