@@ -1042,15 +1042,7 @@ function gf(u,o){
 }
 function gfind(n){return gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='"+n+"'")).then(function(r){return r.json()}).then(function(j){return j.files[0]&&j.files[0].id})}
 function gget(n){return gfind(n).then(function(id){if(!id)return null;return gf("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media").then(function(r){return r.json()})})}
-function gput(n,obj){return gfind(n).then(function(id){var b="jtb"+Date.now(),meta=id?{}:{name:n,parents:["appDataFolder"]},body="--"+b+"
-Content-Type: application/json
-
-"+JSON.stringify(meta)+"
---"+b+"
-Content-Type: application/json
-
-"+JSON.stringify(obj)+"
---"+b+"--";return gf("https://www.googleapis.com/upload/drive/v3/files"+(id?"/"+id:"")+"?uploadType=multipart",{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})}
+function gput(n,obj){return gfind(n).then(function(id){var b="jtb"+Date.now(),CR="\r\n",meta=id?{}:{name:n,parents:["appDataFolder"]},body="--"+b+CR+"Content-Type: application/json"+CR+CR+JSON.stringify(meta)+CR+"--"+b+CR+"Content-Type: application/json"+CR+CR+JSON.stringify(obj)+CR+"--"+b+"--";return gf("https://www.googleapis.com/upload/drive/v3/files"+(id?"/"+id:"")+"?uploadType=multipart",{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})}
 function confirmDriveWrite(msg){
   return new Promise(function(res){
     askConfirm("Mettre à jour Google Drive",msg,function(){res(true)},function(){res(false)});
