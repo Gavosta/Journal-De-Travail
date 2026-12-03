@@ -52,42 +52,13 @@ app.post('/api/analyze-finance', async (req, res) => {
     });
   }
 
-  const { imageBase64, mimeType, textContent, mode, currentDate } = req.body || {};
+  const { imageBase64, mimeType, textContent, mode, currentDate, items } = req.body || {};
   const hasImage = typeof imageBase64 === 'string' && imageBase64.trim().length > 0;
   const hasText = typeof textContent === 'string' && textContent.trim().length > 0;
+  const hasItems = mode === 'organize' && Array.isArray(items) && items.length > 0;
 
-  if (!hasImage && !hasText) {
-    return res.status(400).json({ error: 'Aucune image ou texte fourni pour analyse.' });
-  }
-
-  const refDate = /^\d{4}-\d{2}-\d{2}$/.test(String(currentDate || ''))
-    ? String(currentDate)
-    : new Date().toISOString().slice(0, 10);
-
-  const prompt = [
-    "Tu es un assistant comptable précis spécialisé dans l'analyse de relevés bancaires (captures d'écran de journée ou semaine, texte/CSV/OFX) et de reçus/factures (restaurants, épiceries, stations-service, pharmacies, commerces).",
-    `Date de référence actuelle : ${refDate}. Mode demandé : ${mode || 'auto'}.`,
-    "Règles strictes :",
-    "1. Si c'est un REÇU de caisse / facture d'un seul achat (ex: restaurant, café, épicerie, dépanneur, station-service), retourne généralement UNE transaction correspondant au TOTAL payé TTC (incluant taxes et pourboire si indiqué), sauf si le document montre clairement plusieurs paiements distincts.",
-    "2. Si c'est une CAPTURE D'ÉCRAN ou un RELEVÉ BANCAIRE (jour, semaine ou mois), extrais CHAQUE ligne de transaction visible sans inventer de lignes ni inclure les lignes de solde/en-tête.",
-    "3. Format de date : strictement YYYY-MM-DD. Si l'année est absente, déduis l'année cohérente par rapport à la date de référence.",
-    "4. type : 'd' pour dépense/débit/achat/retrait, 'r' pour revenu/dépôt/virement reçu/remboursement/paie.",
-    "5. amount : nombre positif décimal (> 0) sans symbole monétaire ni signe négatif.",
-    "6. category : pour type 'r', utilise 'Revenu'. Pour type 'd', choisis STRICTEMENT l'une de ces catégories : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Utilise 'Restaurant' pour restaurants, cafés, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash, etc.). Utilise 'Alimentation' pour les épiceries et supermarchés (IGA, Metro, Maxi, Provigo, Super C, Costco, Adonis, etc.).",
-    "7. label : nom court et propre du commerçant ou libellé (max 80 caractères).",
-    "8. summary : court résumé en français du document analysé."
-  ].join('\n');
-
-  const parts = [{ text: prompt }];
-  if (hasImage) {
-    const cleanB64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
-    const safeMime = /^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i.test(String(mimeType || ''))
-      ? String(mimeType).toLowerCase()
-      : 'image/jpeg';
-    parts.push({ inlineData: { data: cleanB64, mimeType: safeMime } });
-  }
-  if (hasText) {
-    parts.push({ text: `Contenu texte du relevé :\n${textContent.slice(0, 40000)}` });
+  if (!hasImage && !hasText && !hasItems) {
+    return res.status(400).json({ error: 'Aucune image, texte ou opération fourni pour analyse.' });
   }
 
   try {
@@ -96,8 +67,117 @@ app.post('/api/analyze-finance', async (req, res) => {
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
     });
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+    async function generateWithFallback(params) {
+      const models = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+      let lastErr;
+      for (let i = 0; i < models.length; i++) {
+        try {
+          return await ai.models.generateContent({ ...params, model: models[i] });
+        } catch (err) {
+          lastErr = err;
+          const st = Number(err?.status) || Number(err?.statusCode) || 0;
+          const txt = String(err?.message || '');
+          const transient = st === 503 || st === 429 || /UNAVAILABLE|high demand|overloaded|try again/i.test(txt);
+          if (!transient || i === models.length - 1) throw err;
+        }
+      }
+      throw lastErr;
+    }
+
+    if (hasItems) {
+      const compactItems = items.slice(0, 120).map((it) => ({
+        id: String(it.id || ''),
+        label: String(it.label || it.n || '').slice(0, 80),
+        amount: Number(it.amount || it.a) || 0,
+        category: String(it.category || it.c || 'Autre')
+      }));
+
+      const orgPrompt = [
+        "Tu es un assistant comptable chargé d'organiser les dépenses personnelles dans les bonnes catégories.",
+        `Catégories autorisées STRICTEMENT : ${EXPENSE_CATEGORIES.join(', ')}.`,
+        "Règles :",
+        "- Classe les cafés, restaurants, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash...) dans 'Restaurant'.",
+        "- Classe les épiceries, supermarchés, boucheries, boulangeries de quartier dans 'Alimentation'.",
+        "- Classe essence, transport en commun, taxi, Uber, garage, stationnement dans 'Transport'.",
+        "- Classe hydro, téléphone, internet, assurances dans 'Factures'.",
+        "- Classe loyer, hypothèque, quincaillerie/meubles dans 'Logement'.",
+        "- Classe pharmacie, dentiste, clinique dans 'Santé'.",
+        "- Classe cinéma, abonnements streaming, gym, SAQ, sorties dans 'Loisirs'.",
+        "- Nettoie brièvement cleanLabel uniquement si le libellé contient du bruit technique bancaire, sinon garde-le clair.",
+        `Opérations à classer : ${JSON.stringify(compactItems)}`
+      ].join('\n');
+
+      const orgResp = await generateWithFallback({
+        contents: orgPrompt,
+        config: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              updates: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    category: { type: Type.STRING, enum: EXPENSE_CATEGORIES },
+                    cleanLabel: { type: Type.STRING }
+                  },
+                  required: ['id', 'category']
+                }
+              }
+            },
+            required: ['updates']
+          }
+        }
+      });
+
+      const orgParsed = JSON.parse(orgResp.text || '{"updates":[]}');
+      const updates = (Array.isArray(orgParsed.updates) ? orgParsed.updates : [])
+        .filter((u) => u && u.id && EXPENSE_CATEGORIES.includes(u.category))
+        .map((u) => ({
+          id: String(u.id),
+          category: u.category,
+          cleanLabel: u.cleanLabel ? String(u.cleanLabel).trim().slice(0, 80) : ''
+        }));
+      return res.json({ updates });
+    }
+
+    const refDate = /^\d{4}-\d{2}-\d{2}$/.test(String(currentDate || ''))
+      ? String(currentDate)
+      : new Date().toISOString().slice(0, 10);
+
+    const prompt = [
+      "Tu es un assistant comptable précis spécialisé dans l'analyse de relevés bancaires (captures d'écran de journée ou semaine, texte/CSV/OFX), de reçus/factures, de CHÈQUES et de DÉPÔTS DE PAIE / TALONS DE PAIE.",
+      `Date de référence actuelle : ${refDate}. Mode demandé : ${mode || 'auto'}.`,
+      "Règles strictes :",
+      "1. Si mode === 'income' OU si le document est un CHÈQUE ou un DÉPÔT DE PAIE / TALON DE PAIE : force TOUJOURS type = 'r' et category = 'Revenu'.",
+      "   - Sur un CHÈQUE : extrais le montant total du chèque (en chiffres ou en lettres), la date du chèque et le nom de l'émetteur (ex: 'Chèque — Nom').",
+      "   - Sur un DÉPÔT DE PAIE / TALON DE PAIE / AVIS DE DÉPÔT DIRECT : extrais STRICTEMENT le montant NET versé/déposé ('Salaire net', 'Paie nette', 'Net à payer', 'Net Pay', 'Dépôt direct', 'Montant déposé'), jamais le salaire brut ni les déductions d'impôt, avec la date de paie et le nom de l'employeur (ex: 'Dépôt de paie — Employeur').",
+      "2. Si c'est un REÇU de caisse / facture d'un seul achat (ex: restaurant, café, épicerie, dépanneur, station-service), retourne généralement UNE transaction correspondant au TOTAL payé TTC (incluant taxes et pourboire si indiqué), sauf si le document montre clairement plusieurs paiements distincts.",
+      "3. Si c'est une CAPTURE D'ÉCRAN ou un RELEVÉ BANCAIRE (jour, semaine ou mois), extrais CHAQUE ligne de transaction visible sans inventer de lignes ni inclure les lignes de solde/en-tête.",
+      "4. Format de date : strictement YYYY-MM-DD. Si l'année est absente, déduis l'année cohérente par rapport à la date de référence.",
+      "5. type : 'd' pour dépense/débit/achat/retrait, 'r' pour revenu/chèque reçu/dépôt de paie/virement reçu/remboursement.",
+      "6. amount : nombre positif décimal (> 0) sans symbole monétaire ni signe négatif.",
+      "7. category : pour type 'r', utilise 'Revenu'. Pour type 'd', choisis STRICTEMENT l'une de ces catégories : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Utilise 'Restaurant' pour restaurants, cafés, fast-food, bars, bistros, livraisons de repas (Tim Hortons, McDonald's, Starbucks, St-Hubert, Subway, Uber Eats, DoorDash, etc.). Utilise 'Alimentation' pour les épiceries et supermarchés (IGA, Metro, Maxi, Provigo, Super C, Costco, Adonis, etc.).",
+      "8. label : nom court et propre du commerçant, employeur, émetteur ou libellé (max 80 caractères).",
+      "9. summary : court résumé en français du document analysé."
+    ].join('\n');
+
+    const parts = [{ text: prompt }];
+    if (hasImage) {
+      const cleanB64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
+      const safeMime = /^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i.test(String(mimeType || ''))
+        ? String(mimeType).toLowerCase()
+        : 'image/jpeg';
+      parts.push({ inlineData: { data: cleanB64, mimeType: safeMime } });
+    }
+    if (hasText) {
+      parts.push({ text: `Contenu texte du relevé :\n${textContent.slice(0, 40000)}` });
+    }
+
+    const response = await generateWithFallback({
       contents: [{ role: 'user', parts }],
       config: {
         temperature: 0.1,
@@ -107,7 +187,7 @@ app.post('/api/analyze-finance', async (req, res) => {
           properties: {
             docType: {
               type: Type.STRING,
-              enum: ['receipt', 'statement', 'unknown']
+              enum: ['receipt', 'statement', 'cheque', 'pay_deposit', 'unknown']
             },
             summary: { type: Type.STRING },
             transactions: {
@@ -140,11 +220,12 @@ app.post('/api/analyze-finance', async (req, res) => {
 
     const parsed = JSON.parse(rawText);
     const txs = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+    const forceIncome = mode === 'income';
     const normalized = txs
       .map((item) => {
         const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
         if (!(amt > 0)) return null;
-        const type = item.type === 'r' ? 'r' : 'd';
+        const type = forceIncome || item.type === 'r' ? 'r' : 'd';
         const dStr = /^\d{4}-\d{2}-\d{2}$/.test(String(item.date || '')) ? String(item.date) : refDate;
         let cat = String(item.category || 'Autre');
         if (type === 'r') cat = 'Revenu';
@@ -161,7 +242,11 @@ app.post('/api/analyze-finance', async (req, res) => {
     });
   } catch (err) {
     const status = Number(err?.status) || Number(err?.statusCode) || 500;
-    const msg = err?.message || 'Erreur lors de l’analyse du document.';
+    let msg = err?.message || 'Erreur lors de l’analyse du document.';
+    try {
+      const parsedErr = JSON.parse(msg);
+      if (parsedErr?.error?.message) msg = parsedErr.error.message;
+    } catch (_) {}
     console.error('analyze-finance error:', status, msg);
     return res.status(status >= 400 && status < 600 ? status : 500).json({ error: msg });
   }
