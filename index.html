@@ -278,8 +278,8 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
         <button class="sec hide" id="gsy" type="button">Synchroniser avec Google Drive</button>
         <button class="sec hide" id="go" type="button">Se déconnecter</button>
         <button class="dng hide" id="gdel" type="button">Effacer la sauvegarde Google Drive</button>
-        <details style="margin-top:10px">
-          <summary class="mu" style="cursor:pointer">Identifiant client Google OAuth</summary>
+        <details style="margin-top:10px" id="gadv">
+          <summary class="mu" style="cursor:pointer">Configuration Google (administrateur)</summary>
           <label for="gcid">ID client Google (.apps.googleusercontent.com)</label>
           <input id="gcid" type="text" placeholder="Ex. 123456-abc.apps.googleusercontent.com">
           <button class="sec" id="gcsv" type="button">Enregistrer l’ID client</button>
@@ -909,12 +909,24 @@ try{
   var scid=localStorage.getItem(CID_KEY)||"";
   if(scid)$("gcid").value=scid;
 }catch(e){}
-function getClientId(){
-  var local="";try{local=(localStorage.getItem(CID_KEY)||"").trim()}catch(e){}
-  if(local)return local;
-  var w=window.GOOGLE_CLIENT_ID||"";
-  return(w&&w.indexOf("COLLE")!==0)?w:"";
+function builtinClientId(){
+  var w=String(window.GOOGLE_CLIENT_ID||"").trim();
+  return(w&&w.indexOf("COLLE")!==0&&w.indexOf(".apps.googleusercontent.com")>0)?w:"";
 }
+function getClientId(){
+  var b=builtinClientId();
+  if(b)return b;
+  var local="";try{local=(localStorage.getItem(CID_KEY)||"").trim()}catch(e){}
+  return local;
+}
+/* L'utilisateur n'a rien à saisir : le champ n'apparaît que si config.js n'a pas d'ID client. */
+(function(){
+  var adv=$("gadv");
+  if(adv&&builtinClientId()){
+    adv.classList.add("hide");
+    try{localStorage.removeItem(CID_KEY)}catch(e){}
+  }
+})();
 $("gcsv").onclick=function(){
   var v=$("gcid").value.trim();
   try{if(v)localStorage.setItem(CID_KEY,v);else localStorage.removeItem(CID_KEY)}catch(e){}
@@ -1117,7 +1129,7 @@ function sync(ia,autoSkipPrompt){
       gset(G.email?"Connexion annulée. Touche Synchroniser pour réessayer.":"Connexion annulée.");
       return;
     }
-    gset(e.message==="config"?"Connexion Google non configurée : ajoute ton ID client dans config.js ou ci-dessous.":G.email?"Hors ligne ou jeton expiré · Données gardées en local.":"Connexion Google impossible ("+e.message+").");
+    gset(e.message==="config"?"Connexion Google indisponible : l’application n’est pas encore configurée par son administrateur.":G.email?"Hors ligne ou jeton expiré · Données gardées en local.":"Connexion Google impossible ("+e.message+").");
   });
 }
 $("gb").onclick=function(){sync(true,false)};
