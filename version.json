@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "build": 2,
+  "version": "1.2.1",
+  "build": 3,
   "repo": "Gavosta/Journal-De-Travail",
-  "notes": "Sauvegarde locale hors ligne garantie et synchronisation automatique avec Google Drive (sans Firebase)."
+  "notes": "Mises à jour allégées (anciennes versions supprimées), photos et notes sans limite, synchro Google Drive photo par photo."
 }

@@ -223,10 +223,12 @@ public class MainActivity extends Activity {
     if (!otaDir.exists()) otaDir.mkdirs();
     int apkBuild = $BUILD_NUM;
     android.content.SharedPreferences otaPrefs = getSharedPreferences("ota_meta", MODE_PRIVATE);
-    if (otaPrefs.getInt("apk_build", 0) != apkBuild) {
+    boolean buildChanged = otaPrefs.getInt("apk_build", 0) != apkBuild;
+    if (buildChanged) {
       clearDir(otaDir);
       otaPrefs.edit().putInt("apk_build", apkBuild).apply();
     }
+    cleanTempPhotos();
 
     rootLayout = new FrameLayout(this);
     boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -311,6 +313,7 @@ public class MainActivity extends Activity {
         Intent camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
         cameraUri = null;
         try {
+          cleanTempPhotos();
           File img = File.createTempFile("photo_", ".jpg", getCacheDir());
           cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", img);
           camIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
@@ -596,6 +599,17 @@ public class MainActivity extends Activity {
     return "application/octet-stream";
   }
 
+  /* Les photos prises avec l'appareil sont copiées dans l'appli : on supprime les fichiers temporaires pour ne pas gaspiller d'espace. */
+  private void cleanTempPhotos() {
+    try {
+      File[] list = getCacheDir().listFiles();
+      if (list == null) return;
+      for (File f : list) {
+        if (f.isFile() && f.getName().startsWith("photo_")) f.delete();
+      }
+    } catch (Exception e) { }
+  }
+
   private void clearDir(File dir) {
     if (dir == null || !dir.exists()) return;
     File[] list = dir.listFiles();
@@ -635,7 +649,6 @@ public class MainActivity extends Activity {
     public void reloadApp() {
       runOnUiThread(() -> {
         if (webView != null) {
-          webView.clearCache(true);
           webView.loadUrl("https://appassets.androidplatform.net/app/index.html?ota=" + System.currentTimeMillis());
         }
       });

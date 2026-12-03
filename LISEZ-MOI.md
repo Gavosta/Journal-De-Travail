@@ -26,7 +26,7 @@ Ce dossier contient l'appli complète. Il faut le mettre sur GitHub (gratuit), p
 5. Sur GitHub, ouvre `config.js` → icône crayon → remplace la valeur de `GOOGLE_CLIENT_ID` par ton ID client → **Commit changes**. C'est fait une seule fois par le développeur : les utilisateurs n'ont rien à saisir, ils touchent seulement « Se connecter avec Google ». Pour l'APK, ajoute aussi `https://TON-UTILISATEUR.github.io/NOM-DU-DEPOT/oauth.html` dans les *URI de redirection autorisés* de l'ID client.
 6. Dans l'appli : **Paramètres → Se connecter avec Google**. Dès que c'est fait, les heures, notes, finances et photos se synchronisent automatiquement à chaque changement, à l'ouverture de l'appli et toutes les 5 minutes. Les données sont dans un espace caché de ton Drive, propre à cette appli.
 
-Limites à connaître : Google redemande parfois une confirmation d'un toucher (le jeton dure 1 heure). Si deux appareils modifient des données hors ligne en même temps, la version la plus récente gagne. Les photos sont réduites avant l'envoi.
+Limites à connaître : Google redemande parfois une confirmation d'un toucher (le jeton dure 1 heure). Si deux appareils modifient des données hors ligne en même temps, la version la plus récente gagne. Les photos sont gardées telles quelles (seules celles de plus de 3 Mo sont légèrement recompressées pour tenir sur Drive) et envoyées une par une, sans limite de nombre.
 
 ## 5. Fabriquer l'APK (Android)
 1. Va sur **pwabuilder.com**, colle `https://marie.github.io/` et clique sur **Start**.

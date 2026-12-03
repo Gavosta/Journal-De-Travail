@@ -384,7 +384,7 @@ textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;b
 
 <nav><button id="n1" class="on">Calendrier</button><button id="n3">Finances</button><button id="n2">Paramètres</button></nav>
 <script>
-var APP_VERSION="1.2.0",APP_BUILD=2;
+var APP_VERSION="1.2.1",APP_BUILD=3;
 function cmpVer(a,b){
   var pa=String(a||"0").replace(/^v/i,"").split(".").map(Number),
       pb=String(b||"0").replace(/^v/i,"").split(".").map(Number);
@@ -688,7 +688,26 @@ function pGet(d){return tx("readonly",function(s,res){var r=s.index("d").getAll(
 function pAdd(p){return tx("readwrite",function(s,res){s.put(p);res(1)}).then(function(r){if(!r)mem.push(p)})}
 function pDel(id){mem=mem.filter(function(p){return p.id!==id});return tx("readwrite",function(s,res){s.delete(id);res(1)})}
 function loadPD(){return tx("readonly",function(s,res){var o={},c=s.index("d").openKeyCursor();c.onsuccess=function(){var x=c.result;if(x){o[x.key]=1;x.continue()}else res(o)}}).then(function(o){PD=o||{};mem.forEach(function(p){PD[p.d]=1});render()})}
-function shrink(f){return new Promise(function(res){var u=URL.createObjectURL(f),i=new Image();i.onload=function(){var k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.78))};i.onerror=function(){URL.revokeObjectURL(u);res(null)};i.src=u})}
+function shrink(f){return new Promise(function(res){
+  /* Aucune limite de nombre ni de taille : la photo d'origine est gardée telle quelle. Seule une photo de plus de 3 Mo est recompressée (qualité élevée) pour pouvoir être envoyée sur Google Drive. */
+  var MAXB=3*1024*1024,LIM=4300000;
+  function readOrig(){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){res(null)};r.readAsDataURL(f)}
+  if(/^image\/(jpeg|png|webp|gif)$/i.test(f.type)&&f.size<=MAXB){readOrig();return}
+  var u=URL.createObjectURL(f),i=new Image();
+  i.onload=function(){
+    var mx=Math.max(i.width,i.height),k=Math.min(1,4096/mx),q=.92,out=null,c=document.createElement("canvas");
+    for(var n=0;n<14;n++){
+      c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));
+      var g=c.getContext("2d");g.drawImage(i,0,0,c.width,c.height);
+      out=c.toDataURL("image/jpeg",q);
+      if(out.length<=LIM)break;
+      if(q>.82)q-=.05;else k*=.85;
+    }
+    URL.revokeObjectURL(u);res(out);
+  };
+  i.onerror=function(){URL.revokeObjectURL(u);if(f.size<=MAXB*1.4)readOrig();else res(null)};
+  i.src=u;
+})}
 function drawPh(el){var d=sel;pGet(d).then(function(a){if(d!==sel)return;el.textContent="";a.forEach(function(p){var i=document.createElement("img");i.src=p.u;i.alt="Photo";i.onclick=function(){vp=p;armed=false;$("vd").textContent="Supprimer la photo";$("vi").src=p.u;$("vw").showModal()};el.appendChild(i)})})}
 function fill(e,t,v){e.textContent="";e.classList.toggle("hide",!v);if(!v)return;var h=document.createElement("b");h.textContent=t;e.appendChild(h);e.appendChild(document.createTextNode(v))}
 function renderNotes(){
@@ -1055,6 +1074,8 @@ function gf(u,o){
 function gfind(n){return gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='"+n+"'")).then(function(r){return r.json()}).then(function(j){return j.files[0]&&j.files[0].id})}
 function gget(n){return gfind(n).then(function(id){if(!id)return null;return gf("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media").then(function(r){return r.json()})})}
 function gput(n,obj){return gfind(n).then(function(id){var b="jtb"+Date.now(),CR="\r\n",meta=id?{}:{name:n,parents:["appDataFolder"]},body="--"+b+CR+"Content-Type: application/json"+CR+CR+JSON.stringify(meta)+CR+"--"+b+CR+"Content-Type: application/json"+CR+CR+JSON.stringify(obj)+CR+"--"+b+"--";return gf("https://www.googleapis.com/upload/drive/v3/files"+(id?"/"+id:"")+"?uploadType=multipart",{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})}
+function seq(a,fn){return a.reduce(function(p,x){return p.then(function(){return fn(x)})},Promise.resolve())}
+function gdel(n){return gfind(n).then(function(id){if(!id)return 0;return gf("https://www.googleapis.com/drive/v3/files/"+id,{method:"DELETE"})})}
 function confirmDriveWrite(msg){
   return new Promise(function(res){
     askConfirm("Mettre à jour Google Drive",msg,function(){res(true)},function(){res(false)});
@@ -1082,20 +1103,43 @@ function sync(ia,autoSkipPrompt){
       ["rate","cur","hd","tf","days","notes","tx","goals","mod","dp"].forEach(function(k){if(rd[k]!==undefined)S[k]=rd[k]});
       persist();
     }
-    var dp=un(S.dp||[],rp.dp||[]),seen={},all=[];
-    lp.concat(rp.p||[]).forEach(function(p){if(dp.indexOf(p.id)<0&&!seen[p.id]){seen[p.id]=1;all.push(p)}});
-    var li=lp.map(function(p){return p.id}),ri=(rp.p||[]).map(function(p){return p.id}),
-    addL=all.filter(function(p){return li.indexOf(p.id)<0}),delL=lp.filter(function(p){return dp.indexOf(p.id)>=0}),
-    chgP=all.length!==ri.length||all.some(function(p){return ri.indexOf(p.id)<0})||dp.length!==(rp.dp||[]).length;
+    /* Photos : un fichier Drive par photo (ph_<id>.json) + un index léger photos.json. L'ancien format (toutes les photos dans photos.json, champ p) est migré automatiquement. */
+    var rLeg=rp.p||[],rIdx=rp.ids||[],rDp=rp.dp||[];
+    var dp=un(S.dp||[],rDp);
+    function isDel(id){return dp.indexOf(id)>=0}
+    var li={},ri={},legMap={},remoteAll={};
+    lp.forEach(function(p){li[p.id]=1});
+    rIdx.forEach(function(p){ri[p.id]=1});
+    rLeg.forEach(function(p){legMap[p.id]=p});
+    rIdx.concat(rLeg).forEach(function(p){if(!isDel(p.id))remoteAll[p.id]=p.d});
+    var downIds=Object.keys(remoteAll).filter(function(id){return !li[id]});
+    var upMap={};
+    lp.forEach(function(p){if(!isDel(p.id)&&!ri[p.id])upMap[p.id]=p});
+    rLeg.forEach(function(p){if(!isDel(p.id)&&!ri[p.id]&&!upMap[p.id])upMap[p.id]=p});
+    var upL=Object.keys(upMap).map(function(id){return upMap[id]});
+    var delL=lp.filter(function(p){return isDel(p.id)});
+    var delR=rIdx.filter(function(p){return isDel(p.id)}).map(function(p){return p.id});
+    var idxMap={};
+    Object.keys(remoteAll).forEach(function(id){idxMap[id]=remoteAll[id]});
+    lp.forEach(function(p){if(!isDel(p.id))idxMap[p.id]=p.d});
+    var newIds=Object.keys(idxMap).map(function(id){return{id:id,d:idxMap[id]}});
+    var chgP=upL.length>0||delR.length>0||rLeg.length>0||dp.length!==rDp.length,addedN=0;
     if(dp.length!==(S.dp||[]).length){S.dp=dp;persist();push=true}else S.dp=dp;
     var needsConfirm=!wasConnected&&!!rd&&push&&ia&&!autoSkipPrompt;
     var writeCheck=needsConfirm?confirmDriveWrite("Enregistrer et mettre à jour vos données (heures, notes, finances) dans votre espace privé Google Drive ?"):Promise.resolve(true);
     return writeCheck.then(function(ok){
       if(!ok)return{changed:false,wrote:false};
-      return Promise.all(addL.map(pAdd).concat(delL.map(function(p){return pDel(p.id)}))).then(function(){
-        if(addL.length||delL.length||pull)persist();
+      return seq(downIds,function(id){
+        var o=legMap[id];
+        var pr=o?Promise.resolve(o):gget("ph_"+id+".json").catch(function(){return null});
+        return pr.then(function(p){if(p&&p.u)return pAdd(p).then(function(){addedN++})});
+      }).then(function(){return Promise.all(delL.map(function(p){return pDel(p.id)}))}).then(function(){
+        if(addedN||delL.length||pull)persist();
         return push?gput("data.json",S):0;
-      }).then(function(){return chgP?gput("photos.json",{p:all,dp:dp}):0}).then(function(){return{changed:pull||addL.length>0||delL.length>0,wrote:true}});
+      }).then(function(){return seq(upL,function(p){return gput("ph_"+p.id+".json",p)})})
+      .then(function(){return seq(delR,function(id){return gdel("ph_"+id+".json").catch(function(){})})})
+      .then(function(){return chgP?gput("photos.json",{ids:newIds,dp:dp}):0})
+      .then(function(){return{changed:pull||addedN>0||delL.length>0,wrote:true}});
     });
   }).then(function(res){
     var ch=res&&res.changed,wrote=res&&res.wrote;
@@ -1144,11 +1188,11 @@ $("go").onclick=function(){
 $("gdel").onclick=function(){
   askConfirm(
     "Effacer la sauvegarde Google Drive",
-    "Cette action supprimera les fichiers data.json et photos.json stockés dans votre espace privé Google Drive. Les données locales sur cet appareil seront conservées.",
+    "Cette action supprimera les données et les photos stockées dans votre espace privé Google Drive. Les données locales sur cet appareil seront conservées.",
     function(){
       gset("Suppression sur Google Drive…");
       gtok(true).then(function(){
-        return Promise.all([gfind("data.json"),gfind("photos.json")]);
+        return Promise.all([gfind("data.json"),gfind("photos.json"),gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=files(id)&q="+encodeURIComponent("name contains 'ph_'")).then(function(r){return r.json()}).then(function(j){return(j.files||[]).map(function(f){return f.id})})]).then(function(a){return[a[0],a[1]].concat(a[2])});
       }).then(function(ids){
         return Promise.all(ids.filter(Boolean).map(function(id){
           return gf("https://www.googleapis.com/drive/v3/files/"+id,{method:"DELETE"});
@@ -1339,7 +1383,7 @@ function applyOtaUpdate(){
     });
   }
   if("caches" in window){
-    p=p.then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){});
+    p=p.then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf("jt-")===0}).map(function(k){return caches.delete(k)}))}).catch(function(){});
   }
   p.then(function(){
     var base=location.href.split("?")[0].split("#")[0];
@@ -1456,6 +1500,7 @@ document.addEventListener("visibilitychange",function(){
 window.addEventListener("pagehide",function(){window.__flushSync()});
 setInterval(function(){if(G.email&&navigator.onLine&&cachedAccessToken&&!document.hidden)sync(false,true)},300000);
 window.addEventListener("load",function(){
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   persist();
   gui();
   if(G.email){
