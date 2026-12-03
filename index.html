@@ -184,6 +184,13 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
   padding:10px 4px;text-align:left;color:var(--tx);font:inherit;min-height:48px;
 }
 .tr:hover{background:var(--bg2);border-radius:8px}
+.tr.sel{background:var(--ac-soft);border-radius:8px}
+.tr .ck{width:22px;height:22px;flex:none;border:2px solid var(--bd);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;color:#fff;margin-right:2px}
+.tr.sel .ck{background:var(--ac);border-color:var(--ac)}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.selbar button{flex:1 1 auto;width:auto;margin:0;min-height:42px;padding:8px 12px}
+.selbar.hide{display:none}
+.selbar button:disabled{opacity:.45}
 .tr:last-child{border:0}
 .rcp-tag{
   display:inline-block;margin-left:6px;font-size:11px;font-weight:600;
@@ -387,6 +394,7 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
         <div class="hd">
           <h2 style="font-size:16px">Opérations du mois</h2>
           <span id="qcnt" class="mu" style="font-size:12px"></span>
+          <button type="button" class="sec" id="qselbtn" style="width:auto;margin:0;min-height:36px;padding:6px 12px">☑ Sélectionner</button>
         </div>
         <div class="fbar">
           <input id="qsearch" type="search" placeholder="Rechercher (commerçant, note, montant)…" aria-label="Rechercher une opération">
@@ -397,6 +405,11 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
           <button data-f="d">Dépenses</button>
           <button data-f="r">Dépôts</button>
           <button data-f="s">Économies</button>
+        </div>
+        <div id="qselbar" class="selbar hide">
+          <button type="button" class="sec" id="qselall">Tout</button>
+          <button type="button" class="sec" id="qseledit">✏️ Modifier</button>
+          <button type="button" class="dng" id="qseldel">🗑 Supprimer</button>
         </div>
         <div id="qlist"></div>
       </div>
@@ -560,6 +573,19 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
   <button class="sec" id="cl">Fermer</button>
 </dialog>
 
+<dialog id="bkd">
+  <h3 id="bkh" style="margin:0 0 8px">Modifier la sélection</h3>
+  <label for="bkt">Type</label>
+  <select id="bkt"><option value="">— inchangé —</option><option value="d">Dépense</option><option value="r">Dépôt / Revenu</option><option value="s">Économie</option></select>
+  <label for="bkc">Catégorie (dépenses)</label>
+  <select id="bkc"></select>
+  <label for="bkd8">Date</label>
+  <input id="bkd8" type="date">
+  <p class="mu" style="font-size:12px;margin:6px 0 0">Laisse « inchangé » ou la date vide pour ne rien modifier.</p>
+  <button class="pri" id="bks">Appliquer</button>
+  <button class="sec" id="bkx">Annuler</button>
+</dialog>
+
 <dialog id="xd">
   <h3 id="xh" style="margin:0 0 8px">Nouvelle opération</h3>
   <div class="seg" id="xty"><button data-t="d">Dépense</button><button data-t="r">Dépôt / Revenu</button><button data-t="s">Économie</button></div>
@@ -625,7 +651,7 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
   <input type="file" id="autogal" accept="image/*,application/pdf,.pdf" class="hide">
   <input type="file" id="inccam" accept="image/*" capture="environment" class="hide">
   <input type="file" id="incgal" accept="image/*,application/pdf,.pdf" class="hide">
-  <input type="file" id="bf" accept=".pdf,application/pdf,.csv,.tsv,.ofx,.qfx,.txt,text/csv,text/plain" class="hide">
+  <input type="file" id="bf" class="hide">
   <input type="file" id="bsf" accept="image/*" class="hide">
   <input type="file" id="rcam" accept="image/*" capture="environment" class="hide">
   <input type="file" id="rgal" accept="image/*" class="hide">
@@ -1151,6 +1177,7 @@ var CATS=["Logement","Alimentation","Restaurant","Transport","Factures","Santé"
 var COL=["#2563eb","#16a34a","#f97316","#f59e0b","#dc2626","#8b5cf6","#0ea5e9","#64748b"];
 var fcur=new Date(today.getFullYear(),today.getMonth(),1),xid=null,xt="d",xpid="",gid=null,arm2=false;
 var fl="a",fcat="ALL",fq="";
+var selMode=false,selIds={},visIds=[],selDelArm=false;
 function cc(k){var i=CATS.indexOf(k);return COL[i<0?7:i]}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -1220,9 +1247,17 @@ function renderF(){
   if(!ls.length)lb.appendChild(el("div","mu","Aucune opération ce mois-ci. Ajoute une dépense ou importe un relevé/reçu."));
   else if(!filtered.length)lb.appendChild(el("div","mu","Aucune opération ne correspond au filtre."));
 
+  var vis={};filtered.forEach(function(t){vis[t.id]=1});
+  Object.keys(selIds).forEach(function(k){if(!vis[k])delete selIds[k]});
+  visIds=filtered.map(function(t){return t.id});
+  updateSelBar();
   filtered.forEach(function(t){
     var b=el("button","tr"),l=el("span"),sub=el("div","mu");
-    l.style.minWidth="0";
+    l.style.minWidth="0";l.style.flex="1";
+    if(selMode){
+      var ck=el("span","ck",selIds[t.id]?"✓":"");b.appendChild(ck);
+      if(selIds[t.id])b.classList.add("sel");
+    }
     l.appendChild(el("b",0,t.n||t.c));
     sub.textContent=pk(t.d).toLocaleDateString("fr-CA",{day:"numeric",month:"short"})+" · "+t.c;
     if(t.pid)sub.appendChild(el("span","rcp-tag",t.t==="r"?"Chèque / Paie":(t.t==="s"?"Épargne":"Reçu")));
@@ -1233,7 +1268,15 @@ function renderF(){
     if(isR)a.style.color="var(--ok)";
     else if(isS)a.style.color="var(--ac)";
     b.appendChild(a);
-    b.onclick=function(){openX(t)};
+    var lpT=null,lpDone=false;
+    b.addEventListener("touchstart",function(){lpDone=false;if(selMode)return;lpT=setTimeout(function(){lpDone=true;selMode=true;selIds[t.id]=true;if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}renderF()},550)},{passive:true});
+    ["touchend","touchmove","touchcancel"].forEach(function(ev){b.addEventListener(ev,function(){clearTimeout(lpT)},{passive:true})});
+    b.addEventListener("contextmenu",function(e){if(lpDone||selMode)e.preventDefault()});
+    b.onclick=function(){
+      if(lpDone){lpDone=false;return}
+      if(selMode){if(selIds[t.id])delete selIds[t.id];else selIds[t.id]=true;renderF();return}
+      openX(t);
+    };
     lb.appendChild(b);
   });
 
@@ -1339,6 +1382,61 @@ function xUI(){
   $("xcw").classList.toggle("hide",xt!=="d");
   if($("xrplbl"))$("xrplbl").textContent=xt==="r"?"Photo du chèque / dépôt de paie (optionnel)":(xt==="s"?"Preuve d’épargne / virement (optionnel)":"Photo du reçu (optionnel)");
 }
+function selCount(){return Object.keys(selIds).length}
+function updateSelBar(){
+  $("qselbar").classList.toggle("hide",!selMode);
+  $("qselbtn").textContent=selMode?"✕ Terminer":"☑ Sélectionner";
+  var n=selCount();
+  $("qselall").textContent=(n&&n===visIds.length)?"Aucun":"Tout";
+  $("qseledit").textContent="✏️ Modifier"+(n?" ("+n+")":"");
+  $("qseledit").disabled=!n;
+  $("qseldel").disabled=!n;
+  $("qseldel").textContent=selDelArm?("Confirmer : supprimer "+n):("🗑 Supprimer"+(n?" ("+n+")":""));
+}
+function exitSel(){selMode=false;selIds={};selDelArm=false;renderF()}
+$("qselbtn").onclick=function(){if(selMode)exitSel();else{selMode=true;selDelArm=false;renderF()}};
+$("qselall").onclick=function(){
+  selDelArm=false;
+  if(selCount()===visIds.length)selIds={};else{selIds={};visIds.forEach(function(id){selIds[id]=true})}
+  renderF();
+};
+$("qseldel").onclick=function(){
+  if(!selCount())return;
+  if(!selDelArm){selDelArm=true;updateSelBar();return}
+  S.tx=S.tx.filter(function(t){return !selIds[t.id]});
+  save();exitSel();
+};
+$("qseledit").onclick=function(){
+  var ids=Object.keys(selIds);if(!ids.length)return;
+  if(ids.length===1){
+    var t=S.tx.filter(function(x){return x.id===ids[0]})[0];
+    if(t){exitSel();openX(t)}
+    return;
+  }
+  var bc=$("bkc");
+  if(!bc.options.length){
+    var o0=el("option",0,"— inchangée —");o0.value="";bc.appendChild(o0);
+    CATS.forEach(function(c){var o=el("option",0,c);o.value=c;bc.appendChild(o)});
+  }
+  $("bkh").textContent="Modifier "+ids.length+" opérations";
+  $("bkt").value="";bc.value="";$("bkd8").value="";
+  $("bkd").showModal();
+};
+$("bkx").onclick=function(){$("bkd").close()};
+$("bks").onclick=function(){
+  var nt=$("bkt").value,nc=$("bkc").value,nd=$("bkd8").value;
+  if(nd&&!/^\d{4}-\d{2}-\d{2}$/.test(nd))nd="";
+  S.tx.forEach(function(t){
+    if(!selIds[t.id])return;
+    if(nt)t.t=nt;
+    if(t.t==="r")t.c="Revenu";
+    else if(t.t==="s")t.c="Économies";
+    else if(nc)t.c=nc;
+    else if(t.c==="Revenu"||t.c==="Économies")t.c="Autre";
+    if(nd)t.d=nd;
+  });
+  save();$("bkd").close();exitSel();
+};
 function openX(t){
   xid=t?t.id:null;xt=t?t.t:"d";xpid=t&&t.pid?t.pid:"";arm2=false;
   if(!$("xc").options.length)CATS.forEach(function(c){var o=el("option",0,c);o.value=c;$("xc").appendChild(o)});
@@ -1850,6 +1948,7 @@ function isDuplicateTx(c){
 }
 function normTxType(t){return t==="r"?"r":(t==="s"?"s":"d")}
 function setImpRows(items,preserveExisting){
+  items=(items||[]).filter(function(it){return !isGarbageText(it&&it.label)});
   var mapped=items.map(function(it){
     var t=normTxType(it.type);
     var lbl=cleanBankLabel(String(it.label||"").trim()).slice(0,80);
@@ -1969,6 +2068,7 @@ function loadPdfJs(){
     s.src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
     s.onload=function(){
       if(window.pdfjsLib){
+        try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"}catch(e){}
         res(window.pdfjsLib);
       }else rej(new Error("Lecteur PDF indisponible"));
     };
@@ -2118,59 +2218,70 @@ function extractPdfBuiltin(arrayBuffer){
     var fullText=allLines.join("\n").trim();
     var alphaCount=(fullText.match(/[A-Za-z0-9]/g)||[]).length;
     var weirdCount=(fullText.match(/[^\x20-\x7E\xA0-\xFF\r\n]/g)||[]).length;
-    if(alphaCount>=25&&weirdCount<alphaCount*0.25)return{text:fullText,rows:allRows,pageImage:""};
+    var hasDates=/\b(?:jan|f[eé]v|feb|mar|avr|apr|mai|may|juin|jun|juil|jul|ao[uû]|aug|sep|oct|nov|d[eé]c|dec)[a-z.]*\s*\d{1,2}\b|\b\d{4}[-/]\d{2}[-/]\d{2}\b/i.test(fullText);
+    var hasAmts=(fullText.match(/\d[.,]\d{2}\b/g)||[]).length>=2;
+    var hasWords=(fullText.match(/[A-Za-zÀ-ÿ]{4,}/g)||[]).length>=5;
+    if(!isGarbageText(fullText)&&alphaCount>=25&&weirdCount<alphaCount*0.05&&hasDates&&hasAmts&&hasWords)return{text:fullText,rows:allRows,pageImage:""};
     return{text:"",rows:[],pageImage:""};
   });
 }
+function isGarbageText(t){
+  var s=String(t||"");if(!s)return false;
+  var bad=(s.match(/[\uFFFD\u0000-\u0008\u000B\u000C\u000E-\u001F\u0080-\u009F]/g)||[]).length;
+  return bad>0&&bad>=Math.max(2,s.length*0.02);
+}
 function extractPdfLocal(file){
   return file.arrayBuffer().then(function(ab){
-    return extractPdfBuiltin(ab).then(function(built){
-      if(built.text&&built.text.length>=25)return built;
+    function viaPdfJs(){
       return loadPdfJs().then(function(pdfjs){
-        var bytes=new Uint8Array(ab);
-        return pdfjs.getDocument({data:bytes,disableWorker:true}).promise.then(function(doc){
+        var bytes=new Uint8Array(ab.slice(0));
+        return pdfjs.getDocument({data:bytes,disableWorker:true,useSystemFonts:true}).promise.then(function(doc){
           var total=Math.min(doc.numPages||1,25),allLines=[],allRows=[];
           function readPage(num){
             if(num>total)return Promise.resolve();
             return doc.getPage(num).then(function(page){
               return page.getTextContent().then(function(tc){
-                var rows={};
+                var rows=[];
                 (tc.items||[]).forEach(function(it){
                   var txt=String(it.str||"").trim();
                   if(!txt||/^[.\-_=·•*]{3,}$/.test(txt))return;
-                  var y=Math.round(((it.transform&&it.transform[5])||0)/2)*2;
-                  var x=(it.transform&&it.transform[4])||0;
-                  if(!rows[y])rows[y]=[];
-                  rows[y].push({x:x,txt:txt});
+                  var y=(it.transform&&it.transform[5])||0,x=(it.transform&&it.transform[4])||0;
+                  var row=null;
+                  for(var q=0;q<rows.length;q++){if(Math.abs(rows[q].y-y)<=3){row=rows[q];break}}
+                  if(!row){row={y:y,items:[]};rows.push(row)}
+                  row.items.push({x:x,txt:txt});
                 });
-                Object.keys(rows).map(Number).sort(function(a,b){return b-a}).forEach(function(y){
-                  var rowItems=rows[y].sort(function(a,b){return a.x-b.x});
+                rows.sort(function(a,b){return b.y-a.y}).forEach(function(r){
+                  var rowItems=r.items.sort(function(a,b){return a.x-b.x});
                   var line=rowItems.map(function(o){return o.txt}).join(" ").replace(/\s+/g," ").trim();
-                  if(line){allRows.push({y:y,items:rowItems,text:line});allLines.push(line)}
+                  if(line){allRows.push({y:r.y,items:rowItems,text:line});allLines.push(line)}
                 });
               });
             }).then(function(){return readPage(num+1)});
           }
           return readPage(1).then(function(){
             var text=allLines.join("\n").trim();
-            if(text.length>=25)return{text:text,rows:allRows,pageImage:"",pages:doc.numPages};
+            if(text.length>=25&&!isGarbageText(text))return{text:text,rows:allRows,pageImage:"",pages:doc.numPages};
             return doc.getPage(1).then(function(page){
-              var vp0=page.getViewport({scale:1}),sc=Math.min(2.2,1700/Math.max(vp0.width,vp0.height,1));
+              var vp0=page.getViewport({scale:1}),sc=Math.min(3,2600/Math.max(vp0.width,vp0.height,1));
               var vp=page.getViewport({scale:sc}),c=document.createElement("canvas");
               c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
               return page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise.then(function(){
-                return{text:"",rows:[],pageImage:c.toDataURL("image/jpeg",0.88),pages:doc.numPages};
+                return{text:"",rows:[],pageImage:c.toDataURL("image/jpeg",0.9),pages:doc.numPages};
               });
             }).catch(function(){return{text:"",rows:[],pageImage:"",pages:doc.numPages}});
           });
         });
       });
+    }
+    return viaPdfJs().catch(function(){
+      return extractPdfBuiltin(ab);
     });
   });
 }
 var lastAutoTx=null;
 function normalizeScannedItems(items,forceIncome){
-  return(items||[]).map(function(it){
+  return(items||[]).filter(function(it){return !isGarbageText(it&&it.label)}).map(function(it){
     var t=forceIncome?"r":normTxType(it.type);
     var lbl=cleanBankLabel(String(it.label||(t==="r"?"Chèque / Dépôt de paie":(t==="s"?"Économie":"Opération scannée"))).trim()).slice(0,80);
     if(t==="d")t=detectSavingsType(lbl,"d");
@@ -2231,11 +2342,38 @@ function autoApplyScannedTxs(items,modeHint,docType,summary){
   });
   return true;
 }
+function prepForOcr(dataUrl){
+  return new Promise(function(res){
+    var im=new Image();
+    im.onload=function(){
+      try{
+        var k=Math.max(1,Math.min(3,3000/Math.max(im.width,1)));
+        var c=document.createElement("canvas");
+        c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+        var g=c.getContext("2d");g.drawImage(im,0,0,c.width,c.height);
+        var d=g.getImageData(0,0,c.width,c.height),px=d.data;
+        for(var i=0;i<px.length;i+=4){
+          var v=px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11;
+          v=v>150?255:0;px[i]=px[i+1]=px[i+2]=v;
+        }
+        g.putImageData(d,0,0);
+        res(c.toDataURL("image/png"));
+      }catch(e){res(dataUrl)}
+    };
+    im.onerror=function(){res(dataUrl)};
+    im.src=dataUrl;
+  });
+}
 function runLocalOcr(dataUrl,modeHint,prefixMsg){
-  $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale du texte de l’image en cours (OCR)…";
+  $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale du texte de l’image en cours (OCR)… peut prendre une minute.";
   $("imploc").classList.add("hide");
-  return loadTesseract().then(function(T){
-    return T.recognize(dataUrl,"fra+eng");
+  return Promise.all([loadTesseract(),prepForOcr(dataUrl)]).then(function(a){
+    var T=a[0];
+    return T.createWorker("eng+fra").then(function(w){
+      return w.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"}).then(function(){
+        return w.recognize(a[1]);
+      }).then(function(r){return w.terminate().catch(function(){}).then(function(){return r})},function(e){w.terminate().catch(function(){});throw e});
+    });
   }).then(function(out){
     var text=(out&&out.data&&out.data.text)||"";
     var items=parseFreeTextFinance(text,modeHint,fk(new Date()));
@@ -2585,6 +2723,10 @@ $("bf").onchange=function(e){
   var rd=new FileReader();
   rd.onload=function(){
     var txt=String(rd.result||""),low=(f.name||"").toLowerCase();
+    if(isGarbageText(txt.slice(0,4000))||/^%PDF-/.test(txt)){
+      $("impst").textContent="Ce fichier est binaire (pas un CSV/OFX/TXT). Si c’est un PDF, il faut le choisir avec « Relevé (PDF) ».";
+      setImpRows([],false);return;
+    }
     var items=[];
     if(/\.ofx$|\.qfx$/i.test(low)||/<OFX>|<STMTTRN>/i.test(txt))items=parseOfxStatement(txt);
     else if(/\.csv$|\.tsv$/i.test(low)||/[;\t,]/.test(txt.split("\n")[0]||""))items=parseDelimitedStatement(txt);
@@ -3132,7 +3274,7 @@ function checkUpdates(manual){
 $("chkup").onclick=function(){checkUpdates(true)};
 
 window.__onAndroidBack=function(){
-  var ids=["cdl","vw","impd","gd","xd","dl"];
+  var ids=["cdl","vw","impd","gd","xd","bkd","dl"];
   for(var i=0;i<ids.length;i++){var d=$(ids[i]);if(d&&d.open){d.close();return"handled"}}
   if($("p1").classList.contains("hide")){tab(1);return"handled"}
   return"exit";

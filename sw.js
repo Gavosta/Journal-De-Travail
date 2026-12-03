@@ -1,4 +1,4 @@
-var C="jt-v7",A=["./","index.html","config.js","manifest.webmanifest","oauth.html","icons/icon-192.png","icons/icon-512.png"];
+var C="jt-v8",A=["./","index.html","config.js","manifest.webmanifest","oauth.html","icons/icon-192.png","icons/icon-512.png"];
 /* Une seule copie de chaque fichier : la clé de cache ignore les paramètres (?ota=…), sinon chaque mise à jour empile une nouvelle copie de index.html. */
 function key(req){var u=new URL(req.url);return new Request(u.origin+u.pathname)}
 function purge(){

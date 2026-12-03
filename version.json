@@ -1,6 +1,6 @@
 {
-  "version": "1.2.2",
-  "build": 4,
+  "version": "1.2.4",
+  "build": 6,
   "repo": "Gavosta/Journal-De-Travail",
   "notes": "Import de relevés bancaires (CSV/OFX/texte), captures d’écran et photos de reçus, catégorie Restaurant, et interface réorganisée."
 }
