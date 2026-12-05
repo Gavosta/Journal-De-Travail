@@ -1,6 +1,6 @@
 {
-  "version": "1.2.4",
-  "build": 6,
+  "version": "1.3.0",
+  "build": 7,
   "repo": "Gavosta/Journal-De-Travail",
-  "notes": "Import de relevés bancaires (CSV/OFX/texte), captures d’écran et photos de reçus, catégorie Restaurant, et interface réorganisée."
+  "notes": "Import refait : un onglet Photo (Gemini) et un onglet Fichier (PDF/CSV/OFX), ajout cumulatif sans doublons (comparaison à la cent près), lecture des captures de relevé corrigée, sélection des PDF sur Android corrigée, Finances réorganisée."
 }

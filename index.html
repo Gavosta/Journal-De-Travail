@@ -279,6 +279,14 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
 .imp-lbl{grid-column:1 / -1}
 .dup-note{font-size:11px;font-weight:600;color:var(--warn)}
 .mini-x{background:none;border:1px solid var(--bd);border-radius:7px;width:30px;height:30px;color:var(--mu);font-size:16px;line-height:1}
+.imphint{margin:0 0 8px;font-size:13px}
+.srcgrid.one{grid-template-columns:1fr}
+.srcbtn.ai{border-color:rgba(37,99,235,.45);background:var(--ac-soft)}
+.srcbtn:disabled,.seg button:disabled{opacity:.5}
+.impopts{display:flex;flex-direction:column;gap:8px;background:var(--bg2);border:1px solid var(--bd);border-radius:11px;padding:10px;margin:0 0 10px}
+.impsum{border:1px solid var(--bd);border-radius:11px;padding:12px;margin:10px 0;background:var(--bg2)}
+.toolrow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.toolbtn{width:auto;flex:1 1 140px;margin:0;min-height:38px;padding:6px 10px;font-size:13px;border-color:var(--ac);color:var(--ac)}
 </style>
 </head>
 <body>
@@ -362,40 +370,23 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
           <div class="kpi"><span>Épargne versée</span><b id="qsav"></b></div>
         </div>
         <div class="actbar">
-          <button class="pri" id="qadd" style="margin:0">+ Opération</button>
-          <button class="sec" id="qincphoto" style="margin:0;border-color:var(--ac);color:var(--ac)">📷 Photo / PDF reçu</button>
-          <button class="sec" id="qimp" style="margin:0">Importer relevé / PDF</button>
-          <button class="sec" id="gadd" style="margin:0">+ Objectif d’épargne</button>
+          <button class="pri" id="qadd" style="margin:0;grid-column:1 / -1">+ Ajouter une opération</button>
+          <button class="sec" id="qphoto" style="margin:0;border-color:var(--ac);color:var(--ac)">📷 Photo / capture</button>
+          <button class="sec" id="qfile" style="margin:0">📄 PDF / CSV / relevé</button>
         </div>
       </div>
 
-      <div class="card">
-        <div class="hd" style="margin-bottom:6px;gap:8px;flex-wrap:wrap">
-          <h2 style="font-size:16px">Dépenses par catégorie</h2>
-          <div style="display:flex;gap:8px;align-items:center">
-            <button type="button" id="qorg" class="sec" style="width:auto;margin:0;padding:5px 10px;min-height:32px;font-size:12px;border-color:var(--ac);color:var(--ac)">✨ Organiser (Gemini)</button>
-            <button type="button" id="qcatclr" class="hide" style="background:none;border:0;color:var(--ac);font-size:12px;font-weight:600;padding:4px 6px">Tout afficher</button>
-          </div>
-        </div>
-        <div id="qorgst" class="mu hide" style="font-size:12px;margin-bottom:8px"></div>
-        <div id="qdn" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;margin-bottom:10px"></div>
-        <div id="qcat"></div>
-      </div>
-
-      <div class="card">
-        <h2 class="subh">Revenus vs dépenses (6 mois)</h2>
-        <div id="qtr"></div>
-        <div class="mu" style="font-size:12px;margin-top:4px">Vert : revenus · Rouge : dépenses · Sous le mois : solde</div>
-      </div>
-    </div>
-
-    <div>
       <div class="card">
         <div class="hd">
           <h2 style="font-size:16px">Opérations du mois</h2>
           <span id="qcnt" class="mu" style="font-size:12px"></span>
           <button type="button" class="sec" id="qselbtn" style="width:auto;margin:0;min-height:36px;padding:6px 12px">☑ Sélectionner</button>
         </div>
+        <div class="toolrow">
+          <button type="button" id="qorg" class="sec toolbtn">✨ Organiser (Gemini)</button>
+          <button type="button" id="qclean" class="sec toolbtn">🧹 Nettoyer les doublons</button>
+        </div>
+        <div id="qorgst" class="mu hide" style="font-size:12px;margin-bottom:8px"></div>
         <div class="fbar">
           <input id="qsearch" type="search" placeholder="Rechercher (commerçant, note, montant)…" aria-label="Rechercher une opération">
           <select id="qcatf" aria-label="Filtrer par catégorie"></select>
@@ -412,6 +403,23 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
           <button type="button" class="dng" id="qseldel">🗑 Supprimer</button>
         </div>
         <div id="qlist"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="hd" style="margin-bottom:6px;gap:8px;flex-wrap:wrap">
+          <h2 style="font-size:16px">Dépenses par catégorie</h2>
+          <button type="button" id="qcatclr" class="hide" style="background:none;border:0;color:var(--ac);font-size:12px;font-weight:600;padding:4px 6px">Tout afficher</button>
+        </div>
+        <div id="qdn" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;margin-bottom:10px"></div>
+        <div id="qcat"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="subh">Revenus vs dépenses (6 mois)</h2>
+        <div id="qtr"></div>
+        <div class="mu" style="font-size:12px;margin-top:4px">Vert : revenus · Rouge : dépenses · Sous le mois : solde</div>
       </div>
 
       <div class="card">
@@ -456,8 +464,22 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
       </div>
 
       <div class="card">
+        <h2 class="subh" style="font-size:18px">Analyse Gemini (photos &amp; PDF)</h2>
+        <p class="mu" style="margin-top:0">Gemini lit tes captures, reçus, chèques et relevés PDF. La clé reste uniquement sur cet appareil : elle n’est jamais synchronisée avec Drive.</p>
+        <label for="gemkey">Clé API Gemini</label>
+        <input id="gemkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+        <details style="margin-top:6px">
+          <summary class="mu" style="cursor:pointer;font-weight:600;padding:4px 0">Serveur d’analyse (avancé)</summary>
+          <label for="gemurl">URL du serveur (optionnel)</label>
+          <input id="gemurl" type="url" autocomplete="off" placeholder="https://mon-serveur/api/analyze-finance">
+        </details>
+        <div id="gemst" class="mu" style="margin-top:8px"></div>
+        <button class="pri" id="gemsave" type="button">Enregistrer et tester</button>
+      </div>
+
+      <div class="card">
         <h2 class="subh" style="font-size:18px">Mises à jour de l’application</h2>
-        <div class="row"><span>Version installée</span><b id="aver">v1.2.2</b></div>
+        <div class="row"><span>Version installée</span><b id="aver">v1.3.0</b></div>
         <div class="row"><span>Dernière vérification</span><span id="achk" class="mu">—</span></div>
         <div class="hide" aria-hidden="true">
           <label for="ghr">Dépôt GitHub (utilisateur/dépôt)</label>
@@ -607,86 +629,70 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
 </dialog>
 
 <dialog id="impd" class="wide-dlg">
-  <div class="hd" style="margin-bottom:6px">
-    <h3 id="imptitle" style="margin:0">Photo / PDF Gemini, relevé, chèque ou paie</h3>
+  <div class="hd" style="margin-bottom:8px">
+    <h3 id="imptitle" style="margin:0">Ajouter des opérations</h3>
     <button type="button" class="mini-x" id="impx" aria-label="Fermer">×</button>
   </div>
-  <p id="impdesc" class="mu" style="margin:0 0 8px">Prends ou envoie une photo ou un PDF (relevé bancaire, fiche de paie, chèque ou reçu) : Gemini organise automatiquement les dépenses, dépôts, économies et catégories.</p>
 
-  <div class="srcgrid">
-    <button type="button" class="srcbtn ai" id="impbtn_autocam">
-      <b>✨ Photo Chèque / Reçu (Gemini)</b>
-      <span>Caméra : dépense classée ou revenu ajouté</span>
-    </button>
-    <button type="button" class="srcbtn ai" id="impbtn_autogal">
-      <b>🖼️ Photo ou PDF (Gemini Auto)</b>
-      <span>Chèque, fiche de paie, reçu ou relevé PDF</span>
-    </button>
-    <button type="button" class="srcbtn inc" id="impbtn_inccam">
-      <b>💵 Chèque (Revenu auto)</b>
-      <span>Caméra : ajout direct aux revenus</span>
-    </button>
-    <button type="button" class="srcbtn inc" id="impbtn_incgal">
-      <b>🏦 Fiche / dépôt de paie (Photo / PDF)</b>
-      <span>Envoyer PDF, photo ou capture de paie</span>
-    </button>
-    <button type="button" class="srcbtn" id="impbtn_cam">
-      <b>📷 Photo d’un reçu</b>
-      <span>Prendre un reçu de dépense</span>
-    </button>
-    <button type="button" class="srcbtn" id="impbtn_shot">
-      <b>📱 Capture compte bancaire</b>
-      <span>Capture du jour ou de la semaine</span>
-    </button>
-    <button type="button" class="srcbtn" id="impbtn_file">
-      <b>📄 Relevé (PDF / CSV / OFX / TXT)</b>
-      <span>Relevé bancaire PDF ou fichier exporté</span>
-    </button>
-    <button type="button" class="srcbtn" id="impbtn_gal">
-      <b>🧾 Reçu depuis la galerie</b>
-      <span>Choisir une photo de reçu</span>
-    </button>
+  <div class="seg" id="imptabs" role="tablist">
+    <button type="button" data-tab="photo" class="on" role="tab">📷 Photo</button>
+    <button type="button" data-tab="file" role="tab">📄 Fichier</button>
   </div>
+
+  <div id="imptab_photo">
+    <p class="mu imphint">Reçu, chèque, fiche de paie ou capture d’écran de ton compte : Gemini lit le document, classe chaque opération et ignore les doublons.</p>
+    <div class="srcgrid">
+      <button type="button" class="srcbtn ai" id="impbtn_cam">
+        <b>📷 Prendre une photo</b>
+        <span>Reçu, chèque, paie</span>
+      </button>
+      <button type="button" class="srcbtn ai" id="impbtn_gal">
+        <b>🖼️ Choisir des images</b>
+        <span>Galerie, captures d’écran (plusieurs à la fois)</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="imptab_file" class="hide">
+    <p class="mu imphint">Relevé bancaire PDF, CSV, OFX ou texte. Les PDF sont lus par Gemini ; les CSV/OFX sont lus tels quels, décimales exactes.</p>
+    <div class="srcgrid one">
+      <button type="button" class="srcbtn ai" id="impbtn_file">
+        <b>📄 Choisir un fichier</b>
+        <span>PDF, CSV, OFX, QFX ou TXT</span>
+      </button>
+    </div>
+    <details id="imp_paste">
+      <summary class="mu" style="cursor:pointer;font-weight:600;padding:4px 0">Ou coller du texte d’un relevé bancaire</summary>
+      <textarea id="btxt" placeholder="Colle ici les lignes copiées depuis ton compte bancaire (ex: 2026-12-01  Tim Hortons  -4,85 $)…" style="margin-top:6px"></textarea>
+      <button type="button" class="sec" id="btxtgo" style="margin-top:6px">Analyser le texte collé</button>
+    </details>
+  </div>
+
   <input type="file" id="autocam" accept="image/*" capture="environment" class="hide">
-  <input type="file" id="autogal" accept="image/*,application/pdf,.pdf" class="hide">
-  <input type="file" id="inccam" accept="image/*" capture="environment" class="hide">
-  <input type="file" id="incgal" accept="image/*,application/pdf,.pdf" class="hide">
-  <input type="file" id="bf" class="hide">
-  <input type="file" id="bsf" accept="image/*" class="hide">
-  <input type="file" id="rcam" accept="image/*" capture="environment" class="hide">
-  <input type="file" id="rgal" accept="image/*" class="hide">
+  <input type="file" id="autogal" accept="image/*" multiple class="hide">
+  <input type="file" id="bf" accept=".pdf,application/pdf,.csv,text/csv,text/comma-separated-values,.tsv,.ofx,.qfx,.txt,text/plain" multiple class="hide">
 
-  <details id="imp_paste">
-    <summary class="mu" style="cursor:pointer;font-weight:600;padding:4px 0">Ou coller du texte d’un relevé bancaire</summary>
-    <textarea id="btxt" placeholder="Colle ici les lignes copiées depuis ton compte bancaire (ex: 2026-12-01  Tim Hortons  -4,85 $)…" style="margin-top:6px"></textarea>
-    <button type="button" class="sec" id="btxtgo" style="margin-top:6px">Analyser le texte collé</button>
-  </details>
+  <div class="impopts" style="margin-top:10px">
+    <label class="imp-chk"><input type="checkbox" id="impautoapply" checked><span>Ajouter directement aux finances (sans révision)</span></label>
+    <label class="imp-chk" id="impattachwrap"><input type="checkbox" id="impattach" checked><span>Joindre l’image comme preuve</span></label>
+  </div>
 
-  <div id="impst" class="mu" style="margin-top:8px"></div>
-  <button type="button" class="sec hide" id="imploc">Essayer la lecture locale sur l’appareil (OCR)</button>
+  <div id="impst" class="mu" style="margin-top:4px"></div>
 
   <div id="impprev" class="impprev hide">
     <img id="impimg" alt="Aperçu du document">
     <div id="imppdf" class="imppdf hide"></div>
-    <div style="flex:1;min-width:180px">
-      <b style="display:block;font-size:13px;margin-bottom:4px">Aperçu du document</b>
+    <div style="flex:1;min-width:140px">
+      <b style="display:block;font-size:13px;margin-bottom:4px">Dernier document</b>
       <span class="mu" id="impimgnote" style="display:block;font-size:12px">Touche l’image pour l’agrandir et vérifier les montants.</span>
-      <label class="imp-chk" id="impattachwrap" style="margin-top:8px;font-weight:500">
-        <input type="checkbox" id="impattach" checked>
-        <span>Joindre cette photo comme preuve aux opérations importées</span>
-      </label>
-      <label class="imp-chk" style="margin-top:6px;font-weight:500">
-        <input type="checkbox" id="impautoapply" checked>
-        <span>Ajouter et classer automatiquement chèques, paies et reçus</span>
-      </label>
     </div>
   </div>
 
-  <div id="impauto" class="impauto hide">
-    <b id="impautotit" style="display:block;font-size:14px;color:var(--ok);margin-bottom:4px">Ajouté automatiquement</b>
+  <div id="impauto" class="impsum hide">
+    <b id="impautotit" style="display:block;font-size:14px;color:var(--ok);margin-bottom:4px">Ajouté</b>
     <div id="impautomsg" class="mu" style="color:var(--tx);margin-bottom:8px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" class="sec" id="impautofix" style="flex:1;margin:0;min-width:140px">Modifier / Catégorie</button>
+      <button type="button" class="sec hide" id="impautofix" style="flex:1;margin:0;min-width:140px">Modifier / Catégorie</button>
       <button type="button" class="pri" id="impautodone" style="flex:1;margin:0;min-width:120px">Terminer</button>
     </div>
   </div>
@@ -739,7 +745,7 @@ dialog::backdrop{background:rgba(9,13,20,.6);backdrop-filter:blur(2px)}
 </nav>
 
 <script>
-var APP_VERSION="1.2.2",APP_BUILD=4;
+var APP_VERSION="1.3.0",APP_BUILD=7;
 function cmpVer(a,b){
   var pa=String(a||"0").replace(/^v/i,"").split(".").map(Number),
       pb=String(b||"0").replace(/^v/i,"").split(".").map(Number);
@@ -1484,7 +1490,6 @@ $("gs").onclick=function(){var n=$("gn").value.trim(),t=parseFloat($("gg").value
 $("gr").onclick=function(){if(!arm2){arm2=true;this.textContent="Confirmer la suppression";return}S.goals=S.goals.filter(function(x){return x.id!==gid});save();$("gd").close();renderF()};
 $("gx").onclick=function(){$("gd").close()};
 $("qadd").onclick=function(){openX(null)};
-$("gadd").onclick=function(){openG(null)};
 $("gadd2").onclick=function(){openG(null)};
 $("fp").onclick=function(){fcur=new Date(fcur.getFullYear(),fcur.getMonth()-1,1);renderF()};
 $("fn").onclick=function(){fcur=new Date(fcur.getFullYear(),fcur.getMonth()+1,1);renderF()};
@@ -1941,39 +1946,12 @@ function parseFreeTextFinance(text,modeHint,fallbackDate,structuredRows){
   return out;
 }
 
-function isDuplicateTx(c){
-  return S.tx.some(function(t){
-    return t.d===c.date&&t.t===c.type&&Math.abs((+t.a||0)-(+c.amount||0))<0.02;
-  });
-}
 function normTxType(t){return t==="r"?"r":(t==="s"?"s":"d")}
-function setImpRows(items,preserveExisting){
-  items=(items||[]).filter(function(it){return !isGarbageText(it&&it.label)});
-  var mapped=items.map(function(it){
-    var t=normTxType(it.type);
-    var lbl=cleanBankLabel(String(it.label||"").trim()).slice(0,80);
-    if(t==="d")t=detectSavingsType(lbl,"d");
-    var cat=t==="r"?"Revenu":(t==="s"?"Économies":(CATS.indexOf(it.category)>=0?it.category:guessCategory(lbl,"d")));
-    var row={
-      keep:true,
-      date:/^\d{4}-\d{2}-\d{2}$/.test(String(it.date||""))?it.date:fk(new Date()),
-      type:t,
-      amount:Math.round((+it.amount||0)*100)/100,
-      category:cat,
-      label:lbl
-    };
-    row.dup=isDuplicateTx(row);
-    if(row.dup)row.keep=false;
-    return row;
-  }).filter(function(r){return r.amount>=0});
-  impRows=preserveExisting?impRows.concat(mapped):mapped;
-  renderImpRows();
-}
 function renderImpRows(){
   var box=$("implist"),wrap=$("imprev");
   box.textContent="";
   var selected=impRows.filter(function(r){return r.keep&&r.amount>0}).length;
-  wrap.classList.toggle("hide",!impRows.length&&!impImgData&&!impPdfFile);
+  wrap.classList.toggle("hide",!(impRows.length||impReview));
   $("impcnt").textContent=impRows.length+" ligne(s) · "+selected+" sélectionnée(s)";
   $("impapply").textContent="Importer "+selected+" opération(s) dans Finances";
   $("impapply").disabled=selected===0;
@@ -1992,6 +1970,7 @@ function renderImpRows(){
     chkLbl.appendChild(chk);
     chkLbl.appendChild(el("span",0,"Ligne "+(idx+1)));
     if(r.dup)chkLbl.appendChild(el("span","dup-note","· Doublon possible"));
+    if(r.check)chkLbl.appendChild(el("span","dup-note","· ⚠ solde ≠ montant, à vérifier"));
     top.appendChild(chkLbl);
     var del=el("button","mini-x","×");del.type="button";del.title="Retirer cette ligne";
     del.onclick=function(){impRows.splice(idx,1);renderImpRows()};
@@ -2280,68 +2259,6 @@ function extractPdfLocal(file){
   });
 }
 var lastAutoTx=null;
-function normalizeScannedItems(items,forceIncome){
-  return(items||[]).filter(function(it){return !isGarbageText(it&&it.label)}).map(function(it){
-    var t=forceIncome?"r":normTxType(it.type);
-    var lbl=cleanBankLabel(String(it.label||(t==="r"?"Chèque / Dépôt de paie":(t==="s"?"Économie":"Opération scannée"))).trim()).slice(0,80);
-    if(t==="d")t=detectSavingsType(lbl,"d");
-    var cat=t==="r"?"Revenu":(t==="s"?"Économies":(CATS.indexOf(it.category)>=0?it.category:guessCategory(lbl,"d")));
-    return{
-      date:/^\d{4}-\d{2}-\d{2}$/.test(String(it.date||""))?it.date:fk(new Date()),
-      type:t,
-      amount:Math.round((+it.amount||0)*100)/100,
-      category:cat,
-      label:lbl
-    };
-  }).filter(function(r){return r.amount>0});
-}
-function autoApplyScannedTxs(items,modeHint,docType,summary){
-  var forceInc=(modeHint==="income"||docType==="cheque"||docType==="pay_deposit");
-  var clean=normalizeScannedItems(items,forceInc);
-  if(!clean.length)return false;
-  var allowAuto=forceInc||($("impautoapply").checked&&(docType==="receipt"||(modeHint==="auto"&&clean.length===1)||(modeHint==="receipt"&&clean.length===1)));
-  if(!allowAuto)return false;
-  var hasDup=clean.some(isDuplicateTx);
-  if(hasDup){
-    $("impst").textContent="Doublon possible détecté : vérifie la ligne avant de l’ajouter à Finances.";
-    setImpRows(clean,false);
-    return true;
-  }
-  var attach=!!(impImgData&&$("impattach").checked);
-  var receiptId=attach?("rec-"+Date.now()+"-"+Math.random().toString(36).slice(2,6)):"";
-  var firstDate=clean[0].date;
-  var p=attach?pAdd({id:receiptId,d:"rec:"+firstDate,u:impImgData}):Promise.resolve();
-  p.then(function(){
-    var newest="",created=[];
-    clean.forEach(function(r){
-      var o={id:uid(),d:r.date,t:r.type,a:r.amount,c:r.category,n:r.label};
-      if(receiptId)o.pid=receiptId;
-      S.tx.push(o);
-      rememberCatRule(o.n,o.c,o.t);
-      created.push(o);
-      if(!newest||r.date>newest)newest=r.date;
-    });
-    lastAutoTx=created[0]||null;
-    if(newest)fcur=new Date(+newest.slice(0,4),+newest.slice(5,7)-1,1);
-    save();
-    renderF();
-    var allIncome=created.every(function(tx){return tx.t==="r"});
-    var allSavings=created.every(function(tx){return tx.t==="s"});
-    var box=$("impauto"),tit=$("impautotit");
-    box.classList.toggle("exp",!allIncome);
-    tit.style.color=allIncome?"var(--ok)":"var(--ac)";
-    tit.textContent=allIncome?"Revenu ajouté automatiquement":(allSavings?"Économie ajoutée automatiquement":("Dépense classée dans « "+created[0].c+" »"));
-    $("imprev").classList.add("hide");
-    box.classList.remove("hide");
-    $("impst").textContent=summary||"";
-    $("impautomsg").textContent=created.map(function(tx){
-      var sign=tx.t==="r"?"+":(tx.t==="s"?"":"−");
-      var catTag=tx.t==="r"?"Revenu":(tx.t==="s"?"Économies":tx.c);
-      return tx.n+" ["+catTag+"] : "+sign+money(tx.a)+" ("+pk(tx.d).toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})+")";
-    }).join(" · ");
-  });
-  return true;
-}
 function prepForOcr(dataUrl){
   return new Promise(function(res){
     var im=new Image();
@@ -2362,226 +2279,6 @@ function prepForOcr(dataUrl){
     };
     im.onerror=function(){res(dataUrl)};
     im.src=dataUrl;
-  });
-}
-function runLocalOcr(dataUrl,modeHint,prefixMsg){
-  $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale du texte de l’image en cours (OCR)… peut prendre une minute.";
-  $("imploc").classList.add("hide");
-  return Promise.all([loadTesseract(),prepForOcr(dataUrl)]).then(function(a){
-    var T=a[0];
-    return T.createWorker("eng+fra").then(function(w){
-      return w.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"}).then(function(){
-        return w.recognize(a[1]);
-      }).then(function(r){return w.terminate().catch(function(){}).then(function(){return r})},function(e){w.terminate().catch(function(){});throw e});
-    });
-  }).then(function(out){
-    var text=(out&&out.data&&out.data.text)||"";
-    var items=parseFreeTextFinance(text,modeHint,fk(new Date()));
-    if(items.length){
-      var guessedDoc=(items.length===1&&items[0].type==="r")?"cheque":(items.length===1?"receipt":"statement");
-      var okMsg=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale (OCR) : classé et ajouté automatiquement.";
-      if(autoApplyScannedTxs(items,modeHint,guessedDoc,okMsg))return;
-      $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+items.length+" opération(s) extraite(s) localement. Vérifie les montants et catégories avec l’aperçu.";
-      setImpRows(items,false);
-      return;
-    }
-    if(modeHint==="income"){
-      $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Montant du chèque ou dépôt de paie illisible automatiquement. Ajoute le montant ci-dessous avec l’aperçu (il sera classé en Revenu).";
-      setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
-    }else{
-      $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Texte peu lisible automatiquement. Utilise « + Ajouter une ligne » en regardant l’aperçu.";
-      setImpRows([],false);
-    }
-  }).catch(function(err){
-    $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture OCR impossible ("+(err&&err.message?err.message:"hors ligne")+"). Ajoute les lignes manuellement ci-dessous avec l’aperçu.";
-    if(modeHint==="income")setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
-    else setImpRows([],false);
-  });
-}
-function runLocalPdfFallback(file,modeHint,prefixMsg){
-  $("impst").textContent=(prefixMsg?prefixMsg+" — ":"")+"Extraction du PDF sur l’appareil en cours…";
-  $("imploc").classList.add("hide");
-  return extractPdfLocal(file).then(function(pdfRes){
-    if(pdfRes.text){
-      var items=parseFreeTextFinance(pdfRes.text,modeHint,fk(new Date()),pdfRes.rows);
-      if(items.length){
-        var guessedDoc=(items.length===1&&items[0].type==="r")?"pay_deposit":(items.length===1?"receipt":"statement");
-        var okMsg=(prefixMsg?prefixMsg+" · ":"")+"PDF importé et classé automatiquement.";
-        if(autoApplyScannedTxs(items,modeHint,guessedDoc,okMsg))return;
-        var nDep=items.filter(function(x){return x.type==="d"}).length;
-        var nInc=items.filter(function(x){return x.type==="r"}).length;
-        var nSav=items.filter(function(x){return x.type==="s"}).length;
-        $("impst").textContent=(prefixMsg?prefixMsg+" — ":"")+items.length+" opération(s) extraite(s) (« "+file.name+" » : "+nDep+" dépense(s), "+nInc+" dépôt(s)"+(nSav?", "+nSav+" économie(s)":"")+").";
-        setImpRows(items,false);
-        return;
-      }
-    }
-    if(pdfRes.pageImage){
-      impImgData=pdfRes.pageImage;
-      return runLocalOcr(pdfRes.pageImage,modeHint,(prefixMsg?prefixMsg+" · ":"")+"PDF scanné");
-    }
-    $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Aucune ligne reconnue automatiquement dans ce PDF. Ajoute une ligne manuellement si besoin.";
-    setImpRows(modeHint==="income"?[{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Fiche de paie"}]:[],false);
-  }).catch(function(err){
-    $("impst").textContent=(prefixMsg?prefixMsg+" · ":"")+"Lecture PDF locale impossible ("+(err&&err.message?err.message:"hors ligne")+").";
-    setImpRows(modeHint==="income"?[{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Fiche de paie"}]:[],false);
-  });
-}
-function analyzePdfImport(file,modeHint){
-  if(!file)return;
-  if(file.size>16*1024*1024){
-    $("impst").textContent="Ce fichier PDF dépasse 16 Mo. Choisis un relevé PDF plus léger.";
-    return;
-  }
-  impLastMode=modeHint;
-  lastAutoTx=null;
-  impImgData="";
-  impPdfFile=file;
-  $("impauto").classList.add("hide");
-  $("imploc").classList.add("hide");
-  $("impimg").classList.add("hide");
-  $("impimg").src="";
-  $("imppdf").textContent="📄 "+file.name+" ("+Math.max(1,Math.round(file.size/1024))+" Ko)";
-  $("imppdf").classList.remove("hide");
-  $("impimgnote").textContent="Document PDF prêt pour l’analyse (relevé bancaire, fiche de paie, dépenses, dépôts et économies).";
-  $("impattach").checked=false;
-  $("impattachwrap").classList.add("hide");
-  $("impprev").classList.remove("hide");
-  $("imprev").classList.remove("hide");
-
-  if(!canUseServerAnalyze()){
-    return runLocalPdfFallback(file,modeHint);
-  }
-
-  $("impst").textContent="Lecture du PDF (« "+file.name+" »)…";
-  var rd=new FileReader();
-  rd.onerror=function(){$("impst").textContent="Impossible de lire ce fichier PDF."};
-  rd.onload=function(){
-    var dataUrl=String(rd.result||"");
-    if(!dataUrl){$("impst").textContent="Fichier PDF vide ou illisible.";return}
-    $("impst").textContent=modeHint==="income"
-      ?"Analyse Gemini de la fiche de paie PDF en cours…"
-      :(modeHint==="auto"?"Analyse Gemini du PDF en cours (relevé ou fiche de paie)…":"Analyse Gemini du relevé bancaire PDF en cours…");
-    fetch("/api/analyze-finance",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        fileBase64:dataUrl,
-        mimeType:"application/pdf",
-        mode:modeHint,
-        currentDate:fk(new Date())
-      })
-    }).then(function(r){
-      return r.json().catch(function(){return{}}).then(function(body){return{status:r.status,ok:r.ok,body:body}});
-    }).then(function(res){
-      if(res.ok){
-        var txs=(res.body&&res.body.transactions)||[];
-        var docType=(res.body&&res.body.docType)||"";
-        var summary=(res.body&&res.body.summary)||"";
-        if(!txs.length){
-          return runLocalPdfFallback(file,modeHint,"Gemini n’a détecté aucune ligne");
-        }
-        if(autoApplyScannedTxs(txs,modeHint,docType,summary))return;
-        $("impst").textContent=(summary?summary+" · ":"")+txs.length+" opération(s) détectée(s) dans le PDF.";
-        setImpRows(txs,false);
-      }else if(res.status===404||res.status===405){
-        return runLocalPdfFallback(file,modeHint);
-      }else{
-        var msg=(res.body&&res.body.error)||("Erreur serveur HTTP "+res.status);
-        var shortErr=/high demand|UNAVAILABLE|overloaded/i.test(msg)?"Gemini temporairement surchargé":msg;
-        return runLocalPdfFallback(file,modeHint,shortErr);
-      }
-    }).catch(function(){
-      return runLocalPdfFallback(file,modeHint,"Serveur Gemini injoignable");
-    });
-  };
-  rd.readAsDataURL(file);
-}
-function analyzeImageImport(file,modeHint){
-  if(!file)return;
-  if(isPdfFile(file)){return analyzePdfImport(file,modeHint)}
-  impLastMode=modeHint;
-  lastAutoTx=null;
-  impPdfFile=null;
-  $("impauto").classList.add("hide");
-  $("imploc").classList.add("hide");
-  $("imppdf").classList.add("hide");
-  $("impimg").classList.remove("hide");
-  $("impattachwrap").classList.remove("hide");
-  $("impimgnote").textContent="Touche l’image pour l’agrandir et vérifier les montants.";
-  $("impst").textContent="Préparation de l’image…";
-  shrink(file,1800).then(function(dataUrl){
-    if(!dataUrl){$("impst").textContent="Impossible de lire cette image.";return}
-    impImgData=dataUrl;
-    $("impimg").src=dataUrl;
-    $("impprev").classList.remove("hide");
-    $("impattach").checked=(modeHint==="receipt"||modeHint==="income"||modeHint==="auto");
-    $("imprev").classList.remove("hide");
-
-    if(!canUseServerAnalyze()){
-      if(!navigator.onLine){
-        $("impst").textContent=modeHint==="income"
-          ?"Mode hors ligne : saisis le montant du chèque ou dépôt de paie ci-dessous avec l’aperçu."
-          :"Mode hors ligne : ajoute les lignes manuellement ci-dessous avec l’aperçu du document.";
-        if(modeHint==="income")setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
-        else setImpRows([],false);
-        $("imploc").classList.remove("hide");
-        return;
-      }
-      return runLocalOcr(dataUrl,modeHint);
-    }
-
-    $("impst").textContent=modeHint==="income"
-      ?"Analyse Gemini du chèque ou dépôt de paie en cours…"
-      :(modeHint==="auto"?"Analyse Gemini en cours (dépense, reçu, chèque ou paie)…":"Analyse Gemini du document en cours…");
-    fetch("/api/analyze-finance",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        imageBase64:dataUrl,
-        mimeType:"image/jpeg",
-        mode:modeHint,
-        currentDate:fk(new Date())
-      })
-    }).then(function(r){
-      return r.json().catch(function(){return{}}).then(function(body){return{status:r.status,ok:r.ok,body:body}});
-    }).then(function(res){
-      if(res.ok){
-        var txs=(res.body&&res.body.transactions)||[];
-        var docType=(res.body&&res.body.docType)||"";
-        var summary=(res.body&&res.body.summary)||"";
-        if(!txs.length){
-          if(navigator.onLine)return runLocalOcr(dataUrl,modeHint,"Gemini n’a détecté aucune ligne");
-          if(modeHint==="income"){
-            $("impst").textContent="Aucun montant détecté sur ce chèque ou dépôt de paie. Saisis-le ci-dessous.";
-            setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
-          }else{
-            $("impst").textContent="Aucune ligne détectée automatiquement. Utilise « + Ajouter une ligne » avec l’aperçu.";
-            setImpRows([],false);
-          }
-          return;
-        }
-        if(autoApplyScannedTxs(txs,modeHint,docType,summary))return;
-        $("impst").textContent=(summary?summary+" · ":"")+txs.length+" opération(s) détectée(s).";
-        setImpRows(txs,false);
-      }else if(res.status===404||res.status===405){
-        return runLocalOcr(dataUrl,modeHint);
-      }else{
-        var msg=(res.body&&res.body.error)||("Erreur serveur HTTP "+res.status);
-        var shortErr=/high demand|UNAVAILABLE|overloaded/i.test(msg)?"Gemini temporairement surchargé":msg;
-        if(navigator.onLine)return runLocalOcr(dataUrl,modeHint,shortErr);
-        $("impst").textContent=shortErr+" — Tu peux lancer l’OCR local sur l’appareil ou saisir les lignes avec l’aperçu.";
-        $("imploc").classList.remove("hide");
-        if(modeHint==="income")setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
-        else setImpRows([],false);
-      }
-    }).catch(function(){
-      if(navigator.onLine)return runLocalOcr(dataUrl,modeHint,"Serveur Gemini injoignable");
-      $("impst").textContent="Serveur d’analyse injoignable. Tu peux lancer l’OCR local sur l’appareil ou saisir avec l’aperçu.";
-      $("imploc").classList.remove("hide");
-      if(modeHint==="income")setImpRows([{date:fk(new Date()),type:"r",amount:0,category:"Revenu",label:"Chèque / Dépôt de paie"}],false);
-      else setImpRows([],false);
-    });
   });
 }
 function organizeLocalExpenses(){
@@ -2605,90 +2302,548 @@ function organizeLocalExpenses(){
   var topCat=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a]})[0]||"";
   return{changed:changed,summary:"Dépenses "+money(totD)+" · Dépôts "+money(totR)+" · Économies "+money(totS)+(topCat?" · Poste #1 : "+topCat+" ("+money(cats[topCat])+")":"")};
 }
+/* ===== Import v2 : onglets Photo / Fichier, Gemini par défaut, ajout cumulatif sans doublons ===== */
+var impSess={added:0,dups:0,sumD:0,sumR:0,sumS:0,check:0},impBusy=false,impReview=false;
+var GEM_MODELS=["gemini-3.6-flash","gemini-3.5-flash","gemini-3.1-flash-lite"];
+var GEM_ALLCATS=CATS.concat(["Revenu","Économies"]);
+var GEM_SCHEMA={type:"OBJECT",properties:{
+  docType:{type:"STRING",enum:["receipt","statement","cheque","pay_deposit","unknown"]},
+  summary:{type:"STRING"},
+  openingBalance:{type:"NUMBER",nullable:true},
+  transactions:{type:"ARRAY",items:{type:"OBJECT",properties:{
+    date:{type:"STRING"},type:{type:"STRING",enum:["d","r","s"]},amount:{type:"NUMBER"},
+    balance:{type:"NUMBER",nullable:true},category:{type:"STRING",enum:GEM_ALLCATS},label:{type:"STRING"}
+  },required:["date","type","amount","category","label"]}}
+},required:["docType","summary","transactions"]};
+var GEM_ORG_SCHEMA={type:"OBJECT",properties:{
+  summary:{type:"STRING"},
+  updates:{type:"ARRAY",items:{type:"OBJECT",properties:{
+    id:{type:"STRING"},type:{type:"STRING",enum:["d","r","s"]},category:{type:"STRING",enum:GEM_ALLCATS},cleanLabel:{type:"STRING"}
+  },required:["id","type","category"]}}
+},required:["updates"]};
+
+function cents(v){return Math.round((+v||0)*100)}
+function txClass(t){return t==="r"?"r":"o"}
+function txKey(d,t,a){return d+"|"+txClass(t)+"|"+cents(a)}
+function isDuplicateTx(c){
+  var k=txKey(c.date,c.type,c.amount);
+  return S.tx.some(function(t){return txKey(t.d,t.t,t.a)===k});
+}
+/* Compteurs date|sens|montant exact (en cents) : les opérations déjà enregistrées (et, en révision, celles déjà dans la liste). */
+function keyCounts(withReviewRows){
+  var m={};
+  S.tx.forEach(function(t){var k=txKey(t.d,t.t,t.a);m[k]=(m[k]||0)+1});
+  if(withReviewRows)impRows.forEach(function(r){if(r.keep&&r.amount>0){var k=txKey(r.date,r.type,r.amount);m[k]=(m[k]||0)+1}});
+  return m;
+}
+/* Chaque ligne existante « consomme » une seule ligne entrante : deux achats identiques le même jour restent possibles, un renvoi du même relevé ne double rien. */
+function dedupeAgainst(rows,counts){
+  var fresh=[],dups=0;
+  rows.forEach(function(r){
+    var k=txKey(r.date,r.type,r.amount);
+    if(counts[k]>0){counts[k]--;dups++}else fresh.push(r);
+  });
+  return{fresh:fresh,dups:dups};
+}
+function normalizeScannedItems(items,forceIncome){
+  return(items||[]).filter(function(it){return it&&!isGarbageText(it.label)}).map(function(it){
+    var t=forceIncome?"r":normTxType(it.type);
+    var lbl=cleanBankLabel(String(it.label||(t==="r"?"Chèque / Dépôt de paie":(t==="s"?"Économie":"Opération scannée"))).trim()).slice(0,80);
+    if(t==="d")t=detectSavingsType(lbl,"d");
+    var cat=t==="r"?"Revenu":(t==="s"?"Économies":((it.category&&it.category!=="Autre"&&CATS.indexOf(it.category)>=0)?it.category:guessCategory(lbl,"d")));
+    return{
+      date:/^\d{4}-\d{2}-\d{2}$/.test(String(it.date||""))?it.date:fk(new Date()),
+      type:t,
+      amount:Math.round((+it.amount||0)*100)/100,
+      category:cat,
+      label:lbl,
+      check:!!it.check
+    };
+  }).filter(function(r){return r.amount>0});
+}
+function setImpStatus(msg){$("impst").textContent=msg||""}
+
+/* ---------- Passerelle d'analyse : serveur → Gemini direct (clé locale) → lecture locale ---------- */
+function getGeminiKey(){try{return(localStorage.getItem("jt-gkey")||"").trim()}catch(e){return""}}
+function getAnalyzeUrl(){var u="";try{u=(localStorage.getItem("jt-aurl")||"").trim()}catch(e){}return u||window.ANALYZE_URL||""}
+function geminiReady(){return !!(getGeminiKey()||getAnalyzeUrl()||canUseServerAnalyze())}
+function buildAnalyzePrompt(mode,refDate){
+  return[
+    "Tu es un assistant comptable précis. Tu analyses des relevés bancaires (PDF multi-pages, captures d'écran, texte/CSV/OFX), des reçus, des chèques et des fiches/dépôts de paie.",
+    "Date de référence actuelle : "+refDate+". Mode : "+(mode||"auto")+".",
+    "Règles strictes :",
+    "1. CHÈQUE, FICHE/TALON DE PAIE ou AVIS DE DÉPÔT DIRECT : type = 'r', category = 'Revenu' (docType 'cheque' ou 'pay_deposit'). Sur une paie, extrais UNIQUEMENT le montant NET déposé (jamais le brut ni les déductions), avec la date de paie et l'employeur.",
+    "2. REÇU de caisse / facture / relevé de transaction d'un achat : UNE seule transaction (docType 'receipt') avec le TOTAL payé, la date et le commerçant en haut du reçu.",
+    "3. RELEVÉ BANCAIRE ou CAPTURE D'ÉCRAN bancaire : extrais CHAQUE ligne de transaction visible, une seule fois chacune, sur toutes les pages (docType 'statement'). Ne crée jamais de ligne inventée ni répétée.",
+    "   - COLONNES : avec 'Withdrawal ($)' / 'Deposit ($)' / 'Balance ($)', le montant vient de la colonne Withdrawal (type 'd') ou Deposit (type 'r'). Ne mets JAMAIS le solde (Balance) dans amount : recopie-le dans balance.",
+    "   - Ignore les lignes PREVIOUS BALANCE, BALANCE FORWARD, Total, Total fees, Fee Summary, Program fees. Mets le solde de PREVIOUS BALANCE dans openingBalance.",
+    "   - Pour chaque ligne, renseigne balance = solde affiché sur cette ligne (null s'il n'y en a pas).",
+    "4. DÉCIMALES EXACTES : recopie chaque montant tel qu'imprimé, avec ses 2 décimales (15.48 et 15.43 sont différents). Ne arrondis pas, ne devine pas un chiffre illisible.",
+    "5. Date : strictement YYYY-MM-DD ; déduis l'année de la date du relevé (ex. 'as at 2026-11-04' : OCT 05 → 2026-10-05).",
+    "6. type : 'd' dépense/retrait, 'r' dépôt/revenu/allocation/virement reçu, 's' virement vers épargne/CELI/REER.",
+    "7. amount : nombre positif > 0, sans symbole monétaire.",
+    "8. category pour 'd' (STRICT) : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Tim Hortons → Restaurant ; Ultramar/Petro-Canada/Esso → Transport ; Dépanneur → Alimentation ; Mobile Bill Pmt / Fixed Monthly Fee → Factures. 'r' → 'Revenu'. 's' → 'Économies'.",
+    "9. label : nom court et propre (max 80 car.), sans codes bancaires (ex. 'C/PURCHASE 4918934 TIM HORTONS #39' → 'Tim Hortons #39').",
+    "10. summary : 1 à 2 phrases en français (dépenses, dépôts, économies)."
+  ].join("\n");
+}
+function buildOrganizePrompt(items){
+  return[
+    "Tu es un assistant comptable chargé d'organiser des opérations : type, catégorie et libellé propre.",
+    "Catégories de dépenses STRICTES : "+CATS.join(", ")+". Types : 'd' dépense, 'r' dépôt/revenu, 's' économie/épargne.",
+    "- Dépôt reçu, paie, allocation (CDN CHILD BENEFIT, CHILDREN ASSIST), remboursement, virement entrant : type 'r', category 'Revenu'.",
+    "- Virement vers épargne, CELI, REER, placement : type 's', category 'Économies'.",
+    "- Sinon type 'd' : Restaurant (cafés, fast-food, Tim Hortons), Alimentation (épiceries, dépanneurs), Transport (essence, Ultramar, Esso, Petro-Canada), Factures (MOBILE BILL PMT, FIXED MONTHLY FEE, Bell, Hydro), Logement, Santé, Loisirs, sinon Autre.",
+    "- Ne change JAMAIS les montants. cleanLabel = libellé sans codes bancaires.",
+    "- summary : 1-2 phrases en français et 1 conseil d'économie concret.",
+    "Opérations : "+JSON.stringify(items)
+  ].join("\n");
+}
+function normalizeAnalyze(p,mode,refDate){
+  var ref=/^\d{4}-\d{2}-\d{2}$/.test(String(refDate||""))?refDate:fk(new Date());
+  var force=mode==="income";
+  var txs=(Array.isArray(p&&p.transactions)?p.transactions:[]).map(function(it){
+    var amt=Math.round((Number(it.amount)||0)*100)/100;
+    if(!(amt>0))return null;
+    var type=force?"r":(it.type==="r"?"r":(it.type==="s"?"s":"d"));
+    var d=/^\d{4}-\d{2}-\d{2}$/.test(String(it.date||""))?String(it.date):ref;
+    var cat=String(it.category||"Autre");
+    if(type==="r")cat="Revenu";else if(type==="s")cat="Économies";else if(CATS.indexOf(cat)<0)cat="Autre";
+    var bal=(it.balance==null||it.balance==="")?null:Number(it.balance);
+    return{date:d,type:type,amount:amt,category:cat,label:String(it.label||cat).trim().slice(0,80),balance:(bal!=null&&isFinite(bal))?bal:null};
+  }).filter(Boolean);
+  var ob=(p&&p.openingBalance!=null&&p.openingBalance!=="")?Number(p.openingBalance):null;
+  return{docType:(p&&p.docType)||"unknown",summary:String((p&&p.summary)||"").slice(0,200),openingBalance:(ob!=null&&isFinite(ob))?ob:null,transactions:txs};
+}
+function normalizeOrganize(p){
+  var ups=(Array.isArray(p&&p.updates)?p.updates:[]).filter(function(u){return u&&u.id&&GEM_ALLCATS.indexOf(u.category)>=0}).map(function(u){
+    var t=u.type==="r"?"r":(u.type==="s"?"s":"d");
+    var cat=t==="r"?"Revenu":(t==="s"?"Économies":(CATS.indexOf(u.category)>=0?u.category:"Autre"));
+    return{id:String(u.id),type:t,category:cat,cleanLabel:u.cleanLabel?String(u.cleanLabel).trim().slice(0,80):""};
+  });
+  return{summary:String((p&&p.summary)||"").slice(0,260),updates:ups};
+}
+function geminiDirect(key,payload){
+  var org=payload.mode==="organize";
+  var parts=[{text:org?buildOrganizePrompt((payload.items||[]).slice(0,120)):buildAnalyzePrompt(payload.mode,payload.currentDate||fk(new Date()))}];
+  var media=payload.fileBase64||payload.imageBase64;
+  if(media){
+    var m=String(media).match(/^data:([^;]+);base64,(.*)$/);
+    var mime=payload.fileBase64?"application/pdf":((m&&m[1])||payload.mimeType||"image/jpeg");
+    parts.push({inlineData:{mimeType:mime,data:m?m[2]:String(media)}});
+  }
+  if(payload.textContent)parts.push({text:"Contenu texte du relevé :\n"+String(payload.textContent).slice(0,40000)});
+  var body=JSON.stringify({contents:[{role:"user",parts:parts}],generationConfig:{responseMimeType:"application/json",responseSchema:org?GEM_ORG_SCHEMA:GEM_SCHEMA,temperature:0}});
+  var idx=0,lastMsg="";
+  function tryModel(){
+    if(idx>=GEM_MODELS.length)return Promise.resolve({status:"error",msg:lastMsg||"Gemini indisponible"});
+    var model=GEM_MODELS[idx++];
+    return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+      method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:body
+    }).then(function(r){
+      return r.json().catch(function(){return{}}).then(function(b){
+        if(!r.ok){
+          lastMsg=(b&&b.error&&b.error.message)||("HTTP "+r.status);
+          if(r.status===403||(r.status===400&&/api key/i.test(lastMsg)))return{status:"error",msg:"Clé Gemini refusée : "+lastMsg};
+          return tryModel();
+        }
+        var cand=b&&b.candidates&&b.candidates[0],ps=(cand&&cand.content&&cand.content.parts)||[];
+        var txt=ps.map(function(p){return p.text||""}).join("").trim();
+        if(!txt){lastMsg="Réponse vide de Gemini";return tryModel()}
+        var parsed;
+        try{parsed=JSON.parse(txt.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""))}catch(e){lastMsg="Réponse Gemini illisible";return tryModel()}
+        return{status:"ok",data:org?normalizeOrganize(parsed):normalizeAnalyze(parsed,payload.mode,payload.currentDate)};
+      });
+    }).catch(function(){return{status:"error",msg:"Réseau injoignable"}});
+  }
+  return tryModel();
+}
+function postAnalyze(url,payload){
+  return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}).then(function(r){
+    return r.json().catch(function(){return{}}).then(function(b){
+      if(r.ok)return{status:"ok",data:b};
+      var msg=(b&&b.error)||("HTTP "+r.status);
+      if(r.status===404||r.status===405||(r.status===503&&/non configur/i.test(msg)))return{status:"unavailable"};
+      return{status:"error",msg:msg};
+    });
+  }).catch(function(){return{status:"unavailable"}});
+}
+function callAnalyze(payload){
+  if(!navigator.onLine)return Promise.resolve({status:"unavailable",why:"offline"});
+  var steps=[],url=getAnalyzeUrl(),key=getGeminiKey();
+  if(url)steps.push(function(){return postAnalyze(url,payload)});
+  else if(canUseServerAnalyze())steps.push(function(){return postAnalyze("/api/analyze-finance",payload)});
+  if(key)steps.push(function(){return geminiDirect(key,payload)});
+  if(!steps.length)return Promise.resolve({status:"unavailable",why:"nokey"});
+  var i=0,last={status:"unavailable",why:"nokey"};
+  function next(){
+    if(i>=steps.length)return Promise.resolve(last);
+    return steps[i++]().then(function(r){
+      if(r.status==="ok")return r;
+      if(r.status==="error"||last.status!=="error")last=r;
+      return next();
+    });
+  }
+  return next();
+}
+/* Vérifie le sens de chaque ligne avec la colonne Solde : un solde qui monte = dépôt, qui baisse = retrait. */
+function reconcileBalances(txs,opening){
+  var prev=(opening!=null&&isFinite(opening))?cents(opening):null;
+  txs.forEach(function(t){
+    if(t.balance==null||!isFinite(t.balance)){prev=null;return}
+    var b=cents(t.balance);
+    if(prev!=null){
+      var delta=b-prev;
+      if(Math.abs(delta)===cents(t.amount)&&delta!==0){
+        if(delta>0)t.type="r";else if(t.type==="r")t.type="d";
+      }else if(delta!==0||cents(t.amount)>0){
+        t.check=true;
+      }
+    }
+    prev=b;
+  });
+  return txs;
+}
+function whyMsg(res){
+  if(res.status==="error")return res.msg||"Gemini indisponible";
+  if(res.why==="offline")return"Hors ligne";
+  return"Gemini non configuré : ajoute ta clé dans Paramètres → Analyse Gemini";
+}
+
+/* ---------- Ajout aux finances (cumulatif, sans doublons) ---------- */
+var lastAutoTx=null;
+function commitScanned(rows,opts){
+  opts=opts||{};
+  var dd=dedupeAgainst(rows,keyCounts(false)),fresh=dd.fresh;
+  impSess.dups+=dd.dups;
+  var attach=!!(impImgData&&$("impattach").checked&&fresh.length);
+  var receiptId=attach?("rec-"+Date.now()+"-"+Math.random().toString(36).slice(2,6)):"";
+  var p=attach?pAdd({id:receiptId,d:"rec:"+fresh[0].date,u:impImgData}):Promise.resolve();
+  return p.then(function(){
+    var created=[],newest="";
+    fresh.forEach(function(r,i){
+      var o={id:uid()+i.toString(36),d:r.date,t:r.type,a:r.amount,c:r.category,n:r.label};
+      if(receiptId)o.pid=receiptId;
+      S.tx.push(o);
+      if(opts.learn!==false)rememberCatRule(o.n,o.c,o.t);
+      created.push(o);
+      if(!newest||r.date>newest)newest=r.date;
+      if(r.check)impSess.check++;
+      impSess.added++;
+      if(o.t==="r")impSess.sumR+=o.a;else if(o.t==="s")impSess.sumS+=o.a;else impSess.sumD+=o.a;
+    });
+    lastAutoTx=created.length===1?created[0]:null;
+    if(newest)fcur=new Date(+newest.slice(0,4),+newest.slice(5,7)-1,1);
+    if(created.length){save();renderF()}
+    renderImpSummary();
+    if(!opts.viaGemini&&created.length&&opts.organize!==false)organizeCreated(created);
+    return created;
+  });
+}
+function renderImpSummary(){
+  var box=$("impauto"),tit=$("impautotit"),n=impSess.added;
+  tit.textContent=n?("✅ "+n+" opération(s) ajoutée(s)"):"Aucune nouvelle opération";
+  tit.style.color=n?"var(--ok)":"var(--mu)";
+  var lines=[];
+  if(lastAutoTx&&n===1){
+    var tx=lastAutoTx,sign=tx.t==="r"?"+":(tx.t==="s"?"":"−");
+    lines.push(tx.n+" ["+(tx.t==="r"?"Revenu":(tx.t==="s"?"Économies":tx.c))+"] : "+sign+money(tx.a)+" ("+pk(tx.d).toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})+")");
+  }else if(n){
+    lines.push("Dépenses "+money(impSess.sumD)+" · Dépôts "+money(impSess.sumR)+(impSess.sumS?" · Économies "+money(impSess.sumS):""));
+  }
+  if(impSess.dups)lines.push(impSess.dups+" doublon(s) ignoré(s).");
+  if(impSess.check)lines.push("⚠ "+impSess.check+" ligne(s) dont le solde ne correspond pas au montant : vérifie-les dans la liste du mois.");
+  $("impautomsg").textContent=lines.join(" · ");
+  $("impautofix").classList.toggle("hide",!(lastAutoTx&&n===1));
+  box.classList.remove("hide");
+}
+function ingestScanned(items,modeHint,docType,summary,viaGemini){
+  var forceInc=(modeHint==="income"||docType==="cheque"||docType==="pay_deposit");
+  var clean=normalizeScannedItems(items,forceInc);
+  if(!clean.length)return false;
+  if($("impautoapply").checked){
+    $("imprev").classList.add("hide");
+    commitScanned(clean,{viaGemini:!!viaGemini});
+    if(summary)setImpStatus(summary);
+    return true;
+  }
+  impReview=true;
+  var dd=dedupeAgainst(clean,keyCounts(true));
+  impSess.dups+=dd.dups;
+  dd.fresh.forEach(function(r){r.keep=true;impRows.push(r)});
+  renderImpRows();
+  setImpStatus((summary?summary+" · ":"")+dd.fresh.length+" ligne(s) à vérifier"+(dd.dups?" · "+dd.dups+" doublon(s) ignoré(s)":"")+".");
+  return true;
+}
+/* Ajoute des lignes à la liste de révision (jamais de remise à zéro, doublons ignorés). */
+function setImpRows(items){
+  impReview=true;
+  var clean=normalizeScannedItems(items,false);
+  var dd=dedupeAgainst(clean,keyCounts(true));
+  impSess.dups+=dd.dups;
+  dd.fresh.forEach(function(r){r.keep=true;impRows.push(r)});
+  renderImpRows();
+  return dd;
+}
+function noRowsFound(prefix,msg){
+  impReview=true;
+  setImpStatus((prefix?prefix+" · ":"")+msg);
+  renderImpRows();
+}
+function applyOrganizeUpdates(ups,onlyIds){
+  var byId={},changed=0;
+  (ups||[]).forEach(function(u){if(u&&u.id)byId[u.id]=u});
+  S.tx.forEach(function(t){
+    if(onlyIds&&!onlyIds[t.id])return;
+    var u=byId[t.id];if(!u)return;
+    var nt=u.type?normTxType(u.type):t.t;
+    var nc=nt==="r"?"Revenu":(nt==="s"?"Économies":(CATS.indexOf(u.category)>=0?u.category:t.c));
+    var nl=u.cleanLabel?cleanBankLabel(u.cleanLabel).slice(0,80):t.n;
+    if(nt!==t.t||nc!==t.c||(nl&&nl!==t.n)){
+      t.t=nt;t.c=nc;if(nl)t.n=nl;
+      rememberCatRule(t.n,t.c,t.t);
+      changed++;
+    }
+  });
+  return changed;
+}
+/* Organisation automatique (Gemini) des opérations qui viennent d'être ajoutées par une source non-IA (CSV, OFX, texte, OCR). */
+function organizeCreated(created){
+  var items=created.slice(0,120).map(function(t){return{id:t.id,type:t.t,label:t.n,amount:t.a,category:t.c}});
+  var ids={};created.forEach(function(t){ids[t.id]=1});
+  return callAnalyze({mode:"organize",items:items}).then(function(res){
+    if(res.status!=="ok")return;
+    if(applyOrganizeUpdates(res.data&&res.data.updates,ids)){save();renderF()}
+  }).catch(function(){});
+}
+
+/* ---------- Lecture locale (repli) ---------- */
+function runLocalOcr(dataUrl,modeHint,prefixMsg){
+  setImpStatus((prefixMsg?prefixMsg+" · ":"")+"Lecture locale du texte (OCR)… cela peut prendre une minute.");
+  return Promise.all([loadTesseract(),prepForOcr(dataUrl)]).then(function(a){
+    var T=a[0];
+    return T.createWorker("eng+fra").then(function(w){
+      return w.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"}).then(function(){
+        return w.recognize(a[1]);
+      }).then(function(r){return w.terminate().catch(function(){}).then(function(){return r})},function(e){w.terminate().catch(function(){});throw e});
+    });
+  }).then(function(out){
+    var text=(out&&out.data&&out.data.text)||"";
+    var items=parseFreeTextFinance(text,modeHint||"auto",fk(new Date()));
+    var okMsg=(prefixMsg?prefixMsg+" · ":"")+"Lecture locale (OCR) : moins précise que Gemini, vérifie les montants.";
+    if(items.length&&ingestScanned(items,modeHint||"auto","",okMsg,false))return;
+    noRowsFound(prefixMsg,"Texte illisible automatiquement. Ajoute ta clé Gemini dans Paramètres pour une lecture fiable, ou utilise « + Ajouter une ligne ».");
+  }).catch(function(err){
+    noRowsFound(prefixMsg,"Lecture OCR impossible ("+(err&&err.message?err.message:"hors ligne")+"). Ajoute les lignes manuellement.");
+  });
+}
+function runLocalPdfFallback(file,modeHint,prefixMsg){
+  setImpStatus((prefixMsg?prefixMsg+" — ":"")+"Extraction du PDF sur l’appareil…");
+  return extractPdfLocal(file).then(function(pdfRes){
+    if(pdfRes.text){
+      var items=parseFreeTextFinance(pdfRes.text,modeHint||"auto",fk(new Date()),pdfRes.rows);
+      var okMsg=(prefixMsg?prefixMsg+" · ":"")+"PDF lu sur l’appareil.";
+      if(items.length&&ingestScanned(items,modeHint||"auto","",okMsg,false))return;
+    }
+    if(pdfRes.pageImage){
+      impImgData=pdfRes.pageImage;
+      return runLocalOcr(pdfRes.pageImage,modeHint,(prefixMsg?prefixMsg+" · ":"")+"PDF scanné");
+    }
+    noRowsFound(prefixMsg,"Aucune ligne reconnue dans ce PDF. Ajoute une ligne manuellement si besoin.");
+  }).catch(function(err){
+    noRowsFound(prefixMsg,"Lecture PDF locale impossible ("+(err&&err.message?err.message:"hors ligne")+").");
+  });
+}
+
+/* ---------- Flux d'analyse commun (image, PDF, texte) ---------- */
+function localFallback(ctx,prefix){
+  if(ctx.kind==="image")return runLocalOcr(ctx.dataUrl,"auto",prefix);
+  if(ctx.kind==="pdf")return runLocalPdfFallback(ctx.file,"auto",prefix);
+  var items=parseFreeTextFinance(ctx.text||"","statement",fk(new Date()));
+  if(items.length&&ingestScanned(items,"statement","statement","Lecture locale du texte.",false))return Promise.resolve();
+  noRowsFound(prefix,"Aucune transaction reconnue dans ce texte.");
+  return Promise.resolve();
+}
+function analyzeContent(payload,ctx){
+  payload.mode="auto";payload.currentDate=fk(new Date());
+  setImpStatus("Gemini analyse le document…");
+  return callAnalyze(payload).then(function(res){
+    if(res.status==="ok"){
+      var d=res.data||{},txs=d.transactions||[];
+      if(txs.length){
+        reconcileBalances(txs,d.openingBalance);
+        if(ingestScanned(txs,"auto",d.docType,d.summary,true))return;
+      }
+      return localFallback(ctx,"Gemini n’a détecté aucune ligne");
+    }
+    return localFallback(ctx,whyMsg(res));
+  });
+}
+function analyzeImageImport(file){
+  if(!file)return Promise.resolve();
+  if(isPdfFile(file))return analyzePdfImport(file);
+  impPdfFile=null;
+  $("imppdf").classList.add("hide");$("impimg").classList.remove("hide");$("impattachwrap").classList.remove("hide");
+  $("impimgnote").textContent="Touche l’image pour l’agrandir et vérifier les montants.";
+  setImpStatus("Préparation de l’image…");
+  /* Pleine résolution pour la lecture (le texte d'une capture de relevé est minuscule) ; version réduite pour la preuve. */
+  return Promise.all([shrink(file,0),shrink(file,1800)]).then(function(a){
+    var full=a[0],proof=a[1]||a[0];
+    if(!full){setImpStatus("Impossible de lire cette image.");return}
+    impImgData=proof;$("impimg").src=proof;$("impprev").classList.remove("hide");
+    var mm=/^data:([^;]+);/.exec(full);
+    return analyzeContent({imageBase64:full,mimeType:(mm&&mm[1])||"image/jpeg"},{kind:"image",dataUrl:full});
+  });
+}
+function analyzePdfImport(file){
+  if(!file)return Promise.resolve();
+  if(file.size>16*1024*1024){setImpStatus("Ce PDF dépasse 16 Mo. Choisis un relevé plus léger.");return Promise.resolve()}
+  impImgData="";impPdfFile=file;
+  $("impimg").classList.add("hide");$("impimg").src="";
+  $("imppdf").textContent="📄 "+(file.name||"document.pdf")+" ("+Math.max(1,Math.round(file.size/1024))+" Ko)";
+  $("imppdf").classList.remove("hide");
+  $("impimgnote").textContent="Document PDF envoyé pour analyse.";
+  $("impattachwrap").classList.add("hide");
+  $("impprev").classList.remove("hide");
+  setImpStatus("Lecture du PDF…");
+  return new Promise(function(res){
+    var rd=new FileReader();
+    rd.onerror=function(){res("")};
+    rd.onload=function(){res(String(rd.result||""))};
+    rd.readAsDataURL(file);
+  }).then(function(dataUrl){
+    if(!dataUrl){setImpStatus("Impossible de lire ce fichier PDF.");return}
+    return analyzeContent({fileBase64:dataUrl,mimeType:"application/pdf"},{kind:"pdf",file:file});
+  });
+}
+function decodeText(ab){
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(ab).replace(/^\uFEFF/,"")}catch(e){}
+  try{return new TextDecoder("windows-1252").decode(ab)}catch(e){}
+  return"";
+}
+function importTextContent(txt,name){
+  if(!txt.trim()){setImpStatus("Fichier vide.");return Promise.resolve()}
+  if(isGarbageText(txt.slice(0,4000))||/^%PDF-/.test(txt)){
+    setImpStatus("Ce fichier n’est pas un relevé texte lisible (CSV, OFX ou TXT).");
+    return Promise.resolve();
+  }
+  var low=String(name||"").toLowerCase(),items=[];
+  if(/\.ofx$|\.qfx$/.test(low)||/<OFX>|<STMTTRN>/i.test(txt))items=parseOfxStatement(txt);
+  else if(/\.csv$|\.tsv$/.test(low)||/[;\t,]/.test(txt.split("\n")[0]||""))items=parseDelimitedStatement(txt);
+  if(items.length){
+    ingestScanned(items,"statement","statement","",false);
+    return Promise.resolve();
+  }
+  /* Texte libre : Gemini d'abord, lecture locale en secours. */
+  var ctx={kind:"text",text:txt};
+  setImpStatus("Gemini analyse le texte…");
+  return callAnalyze({textContent:txt,mode:"auto",currentDate:fk(new Date())}).then(function(res){
+    if(res.status==="ok"){
+      var d=res.data||{},txs=d.transactions||[];
+      if(txs.length){reconcileBalances(txs,d.openingBalance);if(ingestScanned(txs,"auto",d.docType,d.summary,true))return}
+      return localFallback(ctx,"Gemini n’a détecté aucune ligne");
+    }
+    return localFallback(ctx,whyMsg(res));
+  });
+}
+function importFileAny(f){
+  return f.arrayBuffer().then(function(ab){
+    var head="",u8=new Uint8Array(ab,0,Math.min(ab.byteLength,12));
+    for(var i=0;i<u8.length;i++)head+=String.fromCharCode(u8[i]);
+    if(head.indexOf("%PDF-")===0||isPdfFile(f))return analyzePdfImport(f);
+    if(head.indexOf("\xFF\xD8\xFF")===0||head.indexOf("\x89PNG")===0||(head.indexOf("RIFF")===0&&head.indexOf("WEBP")===8))return analyzeImageImport(f);
+    return importTextContent(decodeText(ab),f.name||"");
+  });
+}
+function setBusyUi(b){
+  Array.prototype.forEach.call(document.querySelectorAll("#impd .srcbtn,#impd #btxtgo,#impd #imptabs button,#impd #impapply"),function(x){x.disabled=b});
+  $("impd").setAttribute("aria-busy",b?"true":"false");
+}
+function finishBatch(){
+  if($("impautoapply").checked&&(impSess.added||impSess.dups))renderImpSummary();
+}
+function runQueue(files,fn){
+  files=Array.prototype.slice.call(files||[]);
+  if(!files.length||impBusy)return;
+  impBusy=true;setBusyUi(true);
+  var i=0;
+  (function next(){
+    if(i>=files.length){impBusy=false;setBusyUi(false);finishBatch();return}
+    var f=files[i++];
+    if(files.length>1)setImpStatus("Fichier "+i+"/"+files.length+" : "+(f.name||"image")+"…");
+    Promise.resolve().then(function(){return fn(f)}).catch(function(e){setImpStatus("Erreur : "+(e&&e.message?e.message:e))}).then(next);
+  })();
+}
+function setImpTab(t){
+  $("imptab_photo").classList.toggle("hide",t!=="photo");
+  $("imptab_file").classList.toggle("hide",t!=="file");
+  Array.prototype.forEach.call($("imptabs").children,function(b){b.classList.toggle("on",b.getAttribute("data-tab")===t)});
+}
+function openImportModal(tab){
+  impRows=[];impImgData="";impPdfFile=null;lastAutoTx=null;impReview=false;impBusy=false;
+  impSess={added:0,dups:0,sumD:0,sumR:0,sumS:0,check:0};
+  $("impprev").classList.add("hide");$("imppdf").classList.add("hide");
+  $("impimg").classList.remove("hide");$("impattachwrap").classList.remove("hide");
+  $("imprev").classList.add("hide");$("impauto").classList.add("hide");
+  $("impautoapply").checked=true;
+  $("btxt").value="";
+  setBusyUi(false);
+  setImpTab(tab==="file"?"file":"photo");
+  setImpStatus(geminiReady()
+    ?"Tout est lu, classé et ajouté sans doublons. Tu peux envoyer plusieurs documents à la suite : rien n’est remis à zéro."
+    :"⚠ Gemini n’est pas configuré : ajoute ta clé dans Paramètres → Analyse Gemini pour une lecture fiable des captures et PDF.");
+  $("impd").showModal();
+}
+
+/* ---------- Réorganiser (Gemini) et nettoyer ---------- */
 function organizeExpensesWithGemini(){
   var btn=$("qorg"),st=$("qorgst");
   var monthTx=S.tx.filter(function(t){return inM(t.d)});
   st.classList.remove("hide");
-  if(!monthTx.length){
-    st.textContent="Aucune opération à organiser pour ce mois-ci.";
-    return;
-  }
-  if(!canUseServerAnalyze()){
-    var loc=organizeLocalExpenses();
-    st.textContent=(loc.changed?"✨ "+loc.changed+" opération(s) organisée(s) localement · ":"")+loc.summary;
-    return;
-  }
+  if(!monthTx.length){st.textContent="Aucune opération à organiser pour ce mois-ci.";return}
   btn.disabled=true;btn.textContent="Analyse Gemini…";
-  st.textContent="Gemini organise vos "+monthTx.length+" opération(s) (dépenses, dépôts, économies, catégories)…";
-  fetch("/api/analyze-finance",{
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({
-      mode:"organize",
-      items:monthTx.map(function(t){return{id:t.id,type:t.t,label:t.n,amount:t.a,category:t.c}})
-    })
-  }).then(function(r){
-    return r.json().catch(function(){return{}}).then(function(body){return{status:r.status,ok:r.ok,body:body}});
-  }).then(function(res){
+  st.textContent="Gemini organise "+monthTx.length+" opération(s) (dépenses, dépôts, économies, catégories)…";
+  var ids={};monthTx.forEach(function(t){ids[t.id]=1});
+  callAnalyze({mode:"organize",items:monthTx.slice(0,120).map(function(t){return{id:t.id,type:t.t,label:t.n,amount:t.a,category:t.c}})}).then(function(res){
     btn.disabled=false;btn.textContent="✨ Organiser (Gemini)";
-    if(res.ok){
-      var ups=(res.body&&res.body.updates)||[],byId={};
-      ups.forEach(function(u){if(u&&u.id)byId[u.id]=u});
-      var changed=0;
-      S.tx.forEach(function(t){
-        if(!inM(t.d))return;
-        var u=byId[t.id];if(!u)return;
-        var newType=u.type?normTxType(u.type):t.t;
-        var newCat=newType==="r"?"Revenu":(newType==="s"?"Économies":(CATS.indexOf(u.category)>=0?u.category:t.c));
-        var newLbl=u.cleanLabel?cleanBankLabel(u.cleanLabel).slice(0,80):t.n;
-        if(newType!==t.t||newCat!==t.c||newLbl!==t.n){
-          t.t=newType;
-          t.c=newCat;
-          if(newLbl)t.n=newLbl;
-          rememberCatRule(t.n,t.c,t.t);
-          changed++;
-        }
-      });
+    if(res.status==="ok"){
+      var changed=applyOrganizeUpdates(res.data&&res.data.updates,ids);
       if(changed){save();renderF()}
-      var sumMsg=(res.body&&res.body.summary)||"";
+      var sumMsg=(res.data&&res.data.summary)||"";
       st.textContent=(changed?"✨ "+changed+" opération(s) organisée(s) avec Gemini.":"Toutes les opérations sont déjà bien classées.")+(sumMsg?" "+sumMsg:"");
     }else{
       var loc=organizeLocalExpenses();
-      var err=(res.body&&res.body.error)||("Erreur HTTP "+res.status);
-      var shortErr=/high demand|UNAVAILABLE|overloaded/i.test(err)?"Gemini temporairement surchargé":"Gemini indisponible ("+err+")";
-      st.textContent=shortErr+" — classé localement ("+loc.changed+" maj) · "+loc.summary;
+      st.textContent=whyMsg(res)+" — classé localement"+(loc.changed?" ("+loc.changed+" maj)":"")+" · "+loc.summary;
     }
-  }).catch(function(){
-    btn.disabled=false;btn.textContent="✨ Organiser (Gemini)";
-    var loc=organizeLocalExpenses();
-    st.textContent="Serveur Gemini injoignable — classé localement · "+loc.summary;
   });
 }
-function openImportModal(mode){
-  impRows=[];impImgData="";impPdfFile=null;lastAutoTx=null;
-  var m=(mode===true)?"income":(mode==="auto"?"auto":"statement");
-  impLastMode=m;
-  $("impprev").classList.add("hide");
-  $("imppdf").classList.add("hide");
-  $("impimg").classList.remove("hide");
-  $("impattachwrap").classList.remove("hide");
-  $("imprev").classList.add("hide");
-  $("impauto").classList.add("hide");
-  $("imploc").classList.add("hide");
-  $("imptitle").textContent=m==="auto"
-    ?"Photo / PDF Chèque, Paie ou Reçu (Gemini)"
-    :(m==="income"?"Photo / PDF d’un chèque ou fiche de paie":"Photo / PDF Gemini, relevé, chèque ou reçu");
-  $("impst").textContent=m==="auto"
-    ?"Prends ou envoie une photo ou un PDF (chèque, fiche de paie, reçu ou relevé) : Gemini classe les dépenses, dépôts, économies ou ajoute les revenus."
-    :(m==="income"
-      ?"Prends en photo un chèque ou envoie la photo / le PDF de ta fiche de paie : il sera ajouté automatiquement aux revenus."
-      :"Choisis un PDF (relevé bancaire ou fiche de paie), une photo (chèque, reçu, capture) ou un fichier CSV/OFX/texte.");
-  $("btxt").value="";
-  $("impd").showModal();
+function cleanFinance(){
+  var seen={},keep=[],bad=0,dup=0;
+  S.tx.forEach(function(t){
+    var lbl=String(t.n||"");
+    if(isGarbageText(lbl)||/\uFFFD/.test(lbl)){bad++;return}
+    var k=txKey(t.d,t.t,t.a)+"|"+lbl.toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûùüÿ]+/g,"");
+    if(seen[k]){dup++;return}
+    seen[k]=1;keep.push(t);
+  });
+  return{keep:keep,bad:bad,dup:dup};
 }
-$("qimp").onclick=function(){openImportModal("statement")};
-$("qincphoto").onclick=function(){openImportModal("auto")};
+$("qclean").onclick=function(){
+  var r=cleanFinance(),st=$("qorgst");
+  st.classList.remove("hide");
+  if(!r.bad&&!r.dup){st.textContent="Rien à nettoyer : aucun doublon exact ni ligne illisible.";return}
+  askConfirm("Nettoyer les finances",
+    "Supprimer "+r.bad+" ligne(s) illisible(s) et "+r.dup+" doublon(s) exact(s) (même date, même montant à la cent près et même libellé) ? Les autres opérations ne changent pas.",
+    function(){
+      S.tx=r.keep;save();renderF();
+      st.textContent="🧹 "+r.bad+" ligne(s) illisible(s) et "+r.dup+" doublon(s) supprimé(s).";
+    });
+};
+
+$("qphoto").onclick=function(){openImportModal("photo")};
+$("qfile").onclick=function(){openImportModal("file")};
 $("qorg").onclick=organizeExpensesWithGemini;
+$("imptabs").onclick=function(e){var b=e.target.closest&&e.target.closest("button");if(b&&!b.disabled)setImpTab(b.getAttribute("data-tab"))};
 $("impx").onclick=function(){$("impd").close()};
 $("impautodone").onclick=function(){$("impd").close()};
 $("impautofix").onclick=function(){
@@ -2696,91 +2851,57 @@ $("impautofix").onclick=function(){
   $("impd").close();
   if(target)openX(target);
 };
-$("impbtn_autocam").onclick=function(){$("autocam").click()};
-$("impbtn_autogal").onclick=function(){$("autogal").click()};
-$("impbtn_inccam").onclick=function(){$("inccam").click()};
-$("impbtn_incgal").onclick=function(){$("incgal").click()};
+$("impbtn_cam").onclick=function(){$("autocam").click()};
+$("impbtn_gal").onclick=function(){$("autogal").click()};
 $("impbtn_file").onclick=function(){$("bf").click()};
-$("impbtn_shot").onclick=function(){$("bsf").click()};
-$("impbtn_cam").onclick=function(){$("rcam").click()};
-$("impbtn_gal").onclick=function(){$("rgal").click()};
 $("impimg").onclick=function(){if(impImgData)openPhotoViewer({u:impImgData},false)};
-$("imploc").onclick=function(){
-  if(impPdfFile)runLocalPdfFallback(impPdfFile,impLastMode);
-  else if(impImgData)runLocalOcr(impImgData,impLastMode);
-};
 $("impaddrow").onclick=function(){
-  var isInc=impLastMode==="income";
-  impRows.push({keep:true,date:fk(new Date()),type:isInc?"r":"d",amount:0,category:isInc?"Revenu":"Restaurant",label:""});
+  impReview=true;
+  impRows.push({keep:true,date:fk(new Date()),type:"d",amount:0,category:"Restaurant",label:""});
   renderImpRows();
 };
-
-$("bf").onchange=function(e){
-  var f=e.target.files[0];e.target.value="";if(!f)return;
-  if(isPdfFile(f)){return analyzePdfImport(f,"statement")}
-  impLastMode="statement";$("impauto").classList.add("hide");
-  impImgData="";impPdfFile=null;$("impprev").classList.add("hide");$("imploc").classList.add("hide");
-  var rd=new FileReader();
-  rd.onload=function(){
-    var txt=String(rd.result||""),low=(f.name||"").toLowerCase();
-    if(isGarbageText(txt.slice(0,4000))||/^%PDF-/.test(txt)){
-      $("impst").textContent="Ce fichier est binaire (pas un CSV/OFX/TXT). Si c’est un PDF, il faut le choisir avec « Relevé (PDF) ».";
-      setImpRows([],false);return;
-    }
-    var items=[];
-    if(/\.ofx$|\.qfx$/i.test(low)||/<OFX>|<STMTTRN>/i.test(txt))items=parseOfxStatement(txt);
-    else if(/\.csv$|\.tsv$/i.test(low)||/[;\t,]/.test(txt.split("\n")[0]||""))items=parseDelimitedStatement(txt);
-    if(!items.length)items=parseFreeTextFinance(txt,"statement",fk(new Date()));
-    $("impst").textContent=items.length?items.length+" opération(s) trouvée(s) dans « "+f.name+" ». Vérifie les catégories avant d’importer.":"Aucune transaction reconnue dans ce fichier. Essaie de coller le texte ou d’ajouter une ligne.";
-    setImpRows(items,false);
-  };
-  rd.readAsText(f);
-};
+$("autocam").onchange=function(e){var fs=Array.prototype.slice.call(e.target.files||[]);e.target.value="";runQueue(fs,analyzeImageImport)};
+$("autogal").onchange=function(e){var fs=Array.prototype.slice.call(e.target.files||[]);e.target.value="";runQueue(fs,analyzeImageImport)};
+$("bf").onchange=function(e){var fs=Array.prototype.slice.call(e.target.files||[]);e.target.value="";runQueue(fs,importFileAny)};
 $("btxtgo").onclick=function(){
-  var txt=$("btxt").value.trim();if(!txt)return;
-  impLastMode="statement";$("impauto").classList.add("hide");
-  impImgData="";impPdfFile=null;$("impprev").classList.add("hide");$("imploc").classList.add("hide");
-  var items=/<STMTTRN>/i.test(txt)?parseOfxStatement(txt):((/[;\t]/.test(txt)&&txt.split("\n").length>1)?parseDelimitedStatement(txt):parseFreeTextFinance(txt,"statement",fk(new Date())));
-  if(!items.length)items=parseDelimitedStatement(txt);
-  $("impst").textContent=items.length?items.length+" opération(s) extraite(s) du texte collé.":"Aucune transaction reconnue dans ce texte.";
-  setImpRows(items,false);
+  var txt=$("btxt").value.trim();
+  if(!txt||impBusy)return;
+  impBusy=true;setBusyUi(true);
+  importTextContent(txt,"").catch(function(err){setImpStatus("Erreur : "+(err&&err.message?err.message:err))}).then(function(){
+    impBusy=false;setBusyUi(false);finishBatch();$("btxt").value="";
+  });
 };
-$("autocam").onchange=function(e){var f=e.target.files[0];e.target.value="";analyzeImageImport(f,"auto")};
-$("autogal").onchange=function(e){var f=e.target.files[0];e.target.value="";analyzeImageImport(f,"auto")};
-$("inccam").onchange=function(e){var f=e.target.files[0];e.target.value="";analyzeImageImport(f,"income")};
-$("incgal").onchange=function(e){var f=e.target.files[0];e.target.value="";analyzeImageImport(f,"income")};
-$("bsf").onchange=function(e){var f=e.target.files[0];e.target.value="";analyzeImageImport(f,"screenshot")};
-$("rcam").onchange=function(e){var f=e.target.files[0];e.target.value="";analyzeImageImport(f,"receipt")};
-$("rgal").onchange=function(e){var f=e.target.files[0];e.target.value="";analyzeImageImport(f,"receipt")};
-
 $("impapply").onclick=function(){
   var chosen=impRows.filter(function(r){return r.keep&&r.amount>0});
   if(!chosen.length)return;
-  var learn=$("implearn").checked,attach=!!(impImgData&&$("impattach").checked);
-  var receiptId="",receiptPromise=Promise.resolve();
-  if(attach){
-    receiptId="rec-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
-    receiptPromise=pAdd({id:receiptId,d:"rec:"+chosen[0].date,u:impImgData});
-  }
-  receiptPromise.then(function(){
-    var newest="";
-    chosen.forEach(function(r){
-      var dStr=/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:fk(new Date());
-      var tNorm=normTxType(r.type);
-      var cat=tNorm==="r"?"Revenu":(tNorm==="s"?"Économies":(CATS.indexOf(r.category)>=0?r.category:"Autre"));
-      var lbl=(r.label||cat).trim().slice(0,80);
-      var o={id:uid(),d:dStr,t:tNorm,a:Math.round(r.amount*100)/100,c:cat,n:lbl};
-      if(receiptId)o.pid=receiptId;
-      S.tx.push(o);
-      if(learn)rememberCatRule(lbl,cat,o.t);
-      if(!newest||dStr>newest)newest=dStr;
-    });
-    if(newest)fcur=new Date(+newest.slice(0,4),+newest.slice(5,7)-1,1);
-    save();
-    $("impd").close();
-    renderF();
+  var rows=chosen.map(function(r){
+    var t=normTxType(r.type);
+    var cat=t==="r"?"Revenu":(t==="s"?"Économies":(CATS.indexOf(r.category)>=0?r.category:"Autre"));
+    return{date:/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:fk(new Date()),type:t,amount:Math.round(r.amount*100)/100,category:cat,label:(r.label||cat).trim().slice(0,80),check:false};
   });
+  var learn=$("implearn").checked;
+  impRows=[];impReview=false;
+  $("imprev").classList.add("hide");
+  commitScanned(rows,{learn:learn,viaGemini:true,organize:false}).then(function(){setImpStatus("")});
 };
+
+
+/* Réglages Gemini (clé gardée sur l'appareil seulement) */
+(function(){
+  try{$("gemkey").value=getGeminiKey();$("gemurl").value=(localStorage.getItem("jt-aurl")||"")}catch(e){}
+  $("gemsave").onclick=function(){
+    var k=$("gemkey").value.trim(),u=$("gemurl").value.trim(),st=$("gemst");
+    try{
+      if(k)localStorage.setItem("jt-gkey",k);else localStorage.removeItem("jt-gkey");
+      if(u)localStorage.setItem("jt-aurl",u);else localStorage.removeItem("jt-aurl");
+    }catch(e){}
+    if(!geminiReady()){st.textContent="Enregistré. Sans clé Gemini, la lecture des photos et PDF se fait sur l’appareil (moins précise).";return}
+    st.textContent="Test en cours…";
+    callAnalyze({textContent:"2026-11-04 TIM HORTONS #39 10.33 600.51",mode:"auto",currentDate:"2026-11-04"}).then(function(r){
+      st.textContent=r.status==="ok"?"✅ Gemini répond correctement.":("❌ "+whyMsg(r));
+    });
+  };
+})();
 
 /* Confirmation modal helper */
 var confirmCb=null,cancelCb=null;

@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -70,25 +70,22 @@ app.post('/api/analyze-finance', async (req, res) => {
     });
 
     async function generateWithFallback(params) {
-      const attempts = [
-        { model: 'gemini-4-hydrogen', thinking: ThinkingLevel.LOW, delayMs: 800 },
-        { model: 'gemini-3.1-flash-lite', thinking: null, delayMs: 1600 },
-        { model: 'gemini-4-hydrogen', thinking: ThinkingLevel.LOW, delayMs: 0 }
-      ];
+      const models = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite'];
       let lastErr;
-      for (let i = 0; i < attempts.length; i++) {
-        const cur = attempts[i];
+      for (let i = 0; i < models.length; i++) {
         try {
-          const cfg = { ...(params.config || {}) };
-          if (cur.thinking) cfg.thinkingConfig = { thinkingLevel: cur.thinking };
-          return await ai.models.generateContent({ ...params, model: cur.model, config: cfg });
+          return await ai.models.generateContent({
+            ...params,
+            model: models[i],
+            config: { temperature: 0, ...(params.config || {}) }
+          });
         } catch (err) {
           lastErr = err;
           const st = Number(err?.status) || Number(err?.statusCode) || 0;
           const txt = String(err?.message || '');
-          const transient = st === 503 || st === 429 || /UNAVAILABLE|high demand|overloaded|try again/i.test(txt);
-          if (!transient || i === attempts.length - 1) throw err;
-          if (cur.delayMs) await new Promise((r) => setTimeout(r, cur.delayMs));
+          const retry = st === 503 || st === 429 || st === 404 || /UNAVAILABLE|high demand|overloaded|not found|try again/i.test(txt);
+          if (!retry || i === models.length - 1) throw err;
+          await new Promise((r) => setTimeout(r, 500 * (i + 1)));
         }
       }
       throw lastErr;
@@ -171,22 +168,22 @@ app.post('/api/analyze-finance', async (req, res) => {
       : new Date().toISOString().slice(0, 10);
 
     const prompt = [
-      "Tu es un assistant comptable précis spécialisé dans l'analyse de relevés bancaires (PDF multi-pages, captures d'écran de journée/semaine, texte/CSV/OFX), de reçus/factures/billets Interac, de CHÈQUES et de FICHES / DÉPÔTS DE PAIE (PDF ou image).",
-      `Date de référence actuelle : ${refDate}. Mode demandé : ${mode || 'auto'}.`,
+      "Tu es un assistant comptable précis. Tu analyses des relevés bancaires (PDF multi-pages, captures d'écran, texte/CSV/OFX), des reçus, des chèques et des fiches/dépôts de paie.",
+      `Date de référence actuelle : ${refDate}. Mode : ${mode || 'auto'}.`,
       "Règles strictes :",
-      "1. Si mode === 'income' OU si le document (image ou PDF) est un CHÈQUE, une FICHE DE PAIE, un TALON DE PAIE ou un AVIS DE DÉPÔT DIRECT : force TOUJOURS type = 'r' et category = 'Revenu' (docType = 'cheque' ou 'pay_deposit').",
-      "   - Sur un CHÈQUE : extrais le montant total du chèque, la date et le nom de l'émetteur (ex: 'Chèque — Nom').",
-      "   - Sur une FICHE / TALON DE PAIE / AVIS DE DÉPÔT DIRECT (PDF ou photo) : extrais STRICTEMENT le montant NET versé/déposé ('Salaire net', 'Paie nette', 'Net à payer', 'Net Pay', 'Dépôt direct', 'Montant déposé'), jamais le salaire brut ni les déductions, avec la date de paie et le nom de l'employeur.",
-      "2. Si c'est un REÇU de caisse, facture ou RELEVÉ DE TRANSACTION Interac/Carte d'un achat : retourne UNE transaction (docType = 'receipt') avec le TOTAL payé, la DATE et le commerçant en haut du reçu (ignore les publicités en bas).",
-      "3. Si c'est un RELEVÉ BANCAIRE PDF (même sur plusieurs pages) ou une CAPTURE D'ÉCRAN bancaire : extrais CHAQUE ligne de transaction visible sur toutes les pages (docType = 'statement').",
-      "   - ATTENTION AUX COLONNES : si le tableau a 'Withdrawal ($)' (Retrait), 'Deposit ($)' (Dépôt) et 'Balance ($)' (Solde), extrais le montant de Withdrawal ('d') ou de Deposit ('r'), JAMAIS le chiffre de Balance ($).",
-      "   - Ignore les lignes 'PREVIOUS BALANCE', 'BALANCE FORWARD', 'Total', 'Total fees', 'Total value', 'PROGRAM FEES' (déjà inclus dans FIXED MONTHLY FEE).",
-      "4. Format de date : strictement YYYY-MM-DD (déduis l'année depuis la date du relevé, ex: 'as at 2026-11-04').",
-      "5. type : 'd' pour dépense/retrait, 'r' pour dépôt/revenu/allocation/virement reçu, 's' pour virement vers économie/épargne/CELI/REER.",
-      "6. amount : nombre positif décimal (> 0) sans symbole monétaire.",
-      "7. category : pour type 'r', utilise 'Revenu'. Pour type 's', utilise 'Économies'. Pour type 'd', choisis STRICTEMENT : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre (Tim Hortons -> 'Restaurant'; Ultramar/Petro-Canada/Esso -> 'Transport'; Dépanneur -> 'Alimentation'; Mobile Bill Pmt / Fixed Monthly Fee -> 'Factures').",
-      "8. label : nom court et propre du commerçant, employeur ou libellé (max 80 caractères).",
-      "9. summary : court résumé en français (dépenses, dépôts, économies constatées et 1 piste d'économie si pertinent)."
+      "1. CHÈQUE, FICHE/TALON DE PAIE ou AVIS DE DÉPÔT DIRECT : type = 'r', category = 'Revenu' (docType 'cheque' ou 'pay_deposit'). Sur une paie, extrais UNIQUEMENT le montant NET déposé (jamais le brut ni les déductions), avec la date de paie et l'employeur.",
+      "2. REÇU de caisse / facture / relevé de transaction d'un achat : UNE seule transaction (docType 'receipt') avec le TOTAL payé, la date et le commerçant en haut du reçu.",
+      "3. RELEVÉ BANCAIRE ou CAPTURE D'ÉCRAN bancaire : extrais CHAQUE ligne de transaction visible, une seule fois chacune, sur toutes les pages (docType 'statement'). Ne crée jamais de ligne inventée ni répétée.",
+      "   - COLONNES : avec 'Withdrawal ($)' / 'Deposit ($)' / 'Balance ($)', le montant vient de la colonne Withdrawal (type 'd') ou Deposit (type 'r'). Ne mets JAMAIS le solde (Balance) dans amount : recopie-le dans balance.",
+      "   - Ignore les lignes PREVIOUS BALANCE, BALANCE FORWARD, Total, Total fees, Fee Summary, Program fees. Mets le solde de PREVIOUS BALANCE dans openingBalance.",
+      "   - Pour chaque ligne, renseigne balance = solde affiché sur cette ligne (null s'il n'y en a pas).",
+      "4. DÉCIMALES EXACTES : recopie chaque montant tel qu'imprimé, avec ses 2 décimales (15.48 et 15.43 sont différents). Ne arrondis pas, ne devine pas un chiffre illisible.",
+      "5. Date : strictement YYYY-MM-DD ; déduis l'année de la date du relevé (ex. 'as at 2026-11-04' : OCT 05 → 2026-10-05).",
+      "6. type : 'd' dépense/retrait, 'r' dépôt/revenu/allocation/virement reçu, 's' virement vers épargne/CELI/REER.",
+      "7. amount : nombre positif > 0, sans symbole monétaire.",
+      "8. category pour 'd' (STRICT) : Logement, Alimentation, Restaurant, Transport, Factures, Santé, Loisirs, Autre. Tim Hortons → Restaurant ; Ultramar/Petro-Canada/Esso → Transport ; Dépanneur → Alimentation ; Mobile Bill Pmt / Fixed Monthly Fee → Factures. 'r' → 'Revenu'. 's' → 'Économies'.",
+      "9. label : nom court et propre (max 80 car.), sans codes bancaires (ex. 'C/PURCHASE 4918934 TIM HORTONS #39' → 'Tim Hortons #39').",
+      "10. summary : 1 à 2 phrases en français (dépenses, dépôts, économies)."
     ].join('\n');
 
     const parts = [{ text: prompt }];
@@ -216,6 +213,7 @@ app.post('/api/analyze-finance', async (req, res) => {
               enum: ['receipt', 'statement', 'cheque', 'pay_deposit', 'unknown']
             },
             summary: { type: Type.STRING },
+            openingBalance: { type: Type.NUMBER, nullable: true },
             transactions: {
               type: Type.ARRAY,
               items: {
@@ -224,6 +222,7 @@ app.post('/api/analyze-finance', async (req, res) => {
                   date: { type: Type.STRING },
                   type: { type: Type.STRING, enum: ['d', 'r', 's'] },
                   amount: { type: Type.NUMBER },
+                  balance: { type: Type.NUMBER, nullable: true },
                   category: {
                     type: Type.STRING,
                     enum: ALL_CATEGORIES
@@ -258,13 +257,15 @@ app.post('/api/analyze-finance', async (req, res) => {
         else if (type === 's') cat = 'Économies';
         else if (!EXPENSE_CATEGORIES.includes(cat)) cat = 'Autre';
         const label = String(item.label || cat).trim().slice(0, 80);
-        return { date: dStr, type, amount: amt, category: cat, label };
+        const bal = (item.balance === null || item.balance === undefined || item.balance === '') ? null : Number(item.balance);
+        return { date: dStr, type, amount: amt, category: cat, label, balance: Number.isFinite(bal) ? bal : null };
       })
       .filter(Boolean);
 
     return res.json({
       docType: parsed.docType || 'unknown',
       summary: String(parsed.summary || '').slice(0, 200),
+      openingBalance: Number.isFinite(Number(parsed.openingBalance)) && parsed.openingBalance !== null ? Number(parsed.openingBalance) : null,
       transactions: normalized
     });
   } catch (err) {

@@ -339,7 +339,9 @@ public class MainActivity extends Activity {
             }
           }
         } else {
+          /* Aucun attribut accept : tout autoriser (sinon les PDF sont grisés dans le sélecteur). */
           allowsImage = true;
+          wantsImageOnly = false;
         }
 
         Intent camIntent = null;
